@@ -1,0 +1,92 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+6 0 obj
+<< /Length 1835 >>
+stream
+1 1 1 rg 0 0 612 792 re f
+0.94 g BT /F2 34 Tf 0.707 0.707 -0.707 0.707 72 270 Tm (SYNTHETIC - NOT REAL) Tj ET
+0 g
+BT /F2 10 Tf 60 738 Td (REALDOOR LA TEST FIXTURE) Tj ET
+BT /F2 20 Tf 60 704 Td (Synthetic pay statement) Tj ET
+BT /F1 9 Tf 60 678 Td (Fictional people and amounts. Do not use for a real housing application.) Tj ET
+0.12 0.25 0.38 RG 1 w 60 660 m 552 660 l S
+0.96 0.97 0.98 rg 240 618 312 24 re f
+0 g
+BT /F1 10 Tf 68 624 Td (Employee / recipient name) Tj ET
+BT /F2 11 Tf 252 624 Td (Alex Chen) Tj ET
+0.96 0.97 0.98 rg 240 583 312 24 re f
+0 g
+BT /F1 10 Tf 68 589 Td (Employer) Tj ET
+BT /F2 11 Tf 252 589 Td (Civic Design Studio) Tj ET
+0.96 0.97 0.98 rg 240 548 312 24 re f
+0 g
+BT /F1 10 Tf 68 554 Td (Pay period start) Tj ET
+BT /F2 11 Tf 252 554 Td (2026-05-01) Tj ET
+0.96 0.97 0.98 rg 240 513 312 24 re f
+0 g
+BT /F1 10 Tf 68 519 Td (Pay period end) Tj ET
+BT /F2 11 Tf 252 519 Td (2026-05-15) Tj ET
+0.96 0.97 0.98 rg 240 478 312 24 re f
+0 g
+BT /F1 10 Tf 68 484 Td (Pay date) Tj ET
+BT /F2 11 Tf 252 484 Td (2026-05-20) Tj ET
+0.96 0.97 0.98 rg 240 443 312 24 re f
+0 g
+BT /F1 10 Tf 68 449 Td (Current gross pay) Tj ET
+BT /F2 11 Tf 252 449 Td ($3,000.00) Tj ET
+0.96 0.97 0.98 rg 240 408 312 24 re f
+0 g
+BT /F1 10 Tf 68 414 Td (Year-to-date gross pay) Tj ET
+BT /F2 11 Tf 252 414 Td ($27,000.00) Tj ET
+0.96 0.97 0.98 rg 240 373 312 24 re f
+0 g
+BT /F1 10 Tf 68 379 Td (Hours) Tj ET
+BT /F2 11 Tf 252 379 Td (86.67) Tj ET
+0.96 0.97 0.98 rg 240 338 312 24 re f
+0 g
+BT /F1 10 Tf 68 344 Td (Hourly rate) Tj ET
+BT /F2 11 Tf 252 344 Td ($34.62) Tj ET
+0.96 0.97 0.98 rg 240 303 312 24 re f
+0 g
+BT /F1 10 Tf 68 309 Td (Pay frequency) Tj ET
+BT /F2 11 Tf 252 309 Td (Semimonthly) Tj ET
+0.12 0.25 0.38 RG 1 w 60 92 m 552 92 l S
+0.25 g
+BT /F1 8 Tf 60 70 Td (Fixture ID: pay-stub-11) Tj ET
+BT /F2 8 Tf 444 70 Td (SYNTHETIC - NOT REAL) Tj ET
+0 g
+endstream
+endobj
+7 0 obj
+<< /Title (RealDoor LA synthetic fixture) /Subject (Synthetic test data only) /Author (RealDoor LA) /Producer (RealDoor deterministic fixture generator) /CreationDate (D:20260718000000Z) >>
+endobj
+xref
+0 8
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000121 00000 n 
+0000000257 00000 n 
+0000000327 00000 n 
+0000000402 00000 n 
+0000002288 00000 n 
+trailer
+<< /Size 8 /Root 1 0 R /Info 7 0 R >>
+startxref
+2493
+%%EOF

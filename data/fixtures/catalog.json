@@ -1,0 +1,231 @@
+{
+  "schemaVersion": "1.0.0",
+  "fixtureVersion": "realdoor-synthetic-fixtures-v1.0.0",
+  "syntheticOnly": true,
+  "fixtureCount": 24,
+  "categoryCounts": {
+    "payStub": 12,
+    "benefitLetter": 6,
+    "verificationOfEmployment": 3,
+    "adversarialOrIncomplete": 3
+  },
+  "goldSet": "/fixtures/gold.json",
+  "fixtures": [
+    {
+      "id": "pay-stub-01",
+      "kind": "pay_stub",
+      "title": "Synthetic pay statement",
+      "purpose": "Maria Rivera consecutive biweekly demo series",
+      "expectedOutcome": "candidate_fields",
+      "pdf": "/fixtures/pay-stub-01.pdf",
+      "png": "/fixtures/pay-stub-01.png"
+    },
+    {
+      "id": "pay-stub-02",
+      "kind": "pay_stub",
+      "title": "Synthetic pay statement",
+      "purpose": "Maria Rivera consecutive biweekly demo series",
+      "expectedOutcome": "candidate_fields",
+      "pdf": "/fixtures/pay-stub-02.pdf",
+      "png": "/fixtures/pay-stub-02.png"
+    },
+    {
+      "id": "pay-stub-03",
+      "kind": "pay_stub",
+      "title": "Synthetic pay statement",
+      "purpose": "Maria Rivera consecutive biweekly demo series",
+      "expectedOutcome": "candidate_fields",
+      "pdf": "/fixtures/pay-stub-03.pdf",
+      "png": "/fixtures/pay-stub-03.png"
+    },
+    {
+      "id": "pay-stub-04",
+      "kind": "pay_stub",
+      "title": "Synthetic pay statement",
+      "purpose": "Maria Rivera consecutive biweekly demo series",
+      "expectedOutcome": "candidate_fields",
+      "pdf": "/fixtures/pay-stub-04.pdf",
+      "png": "/fixtures/pay-stub-04.png"
+    },
+    {
+      "id": "pay-stub-05",
+      "kind": "pay_stub",
+      "title": "Synthetic pay statement",
+      "purpose": "Maria Rivera consecutive biweekly demo series",
+      "expectedOutcome": "candidate_fields",
+      "pdf": "/fixtures/pay-stub-05.pdf",
+      "png": "/fixtures/pay-stub-05.png"
+    },
+    {
+      "id": "pay-stub-06",
+      "kind": "pay_stub",
+      "title": "Synthetic pay statement",
+      "purpose": "Maria Rivera consecutive biweekly demo series",
+      "expectedOutcome": "candidate_fields",
+      "pdf": "/fixtures/pay-stub-06.pdf",
+      "png": "/fixtures/pay-stub-06.png"
+    },
+    {
+      "id": "pay-stub-07",
+      "kind": "pay_stub",
+      "title": "Synthetic pay statement",
+      "purpose": "Jordan Lee weekly pay-frequency coverage",
+      "expectedOutcome": "candidate_fields",
+      "pdf": "/fixtures/pay-stub-07.pdf",
+      "png": "/fixtures/pay-stub-07.png"
+    },
+    {
+      "id": "pay-stub-08",
+      "kind": "pay_stub",
+      "title": "Synthetic pay statement",
+      "purpose": "Jordan Lee weekly pay-frequency coverage",
+      "expectedOutcome": "candidate_fields",
+      "pdf": "/fixtures/pay-stub-08.pdf",
+      "png": "/fixtures/pay-stub-08.png"
+    },
+    {
+      "id": "pay-stub-09",
+      "kind": "pay_stub",
+      "title": "Synthetic pay statement",
+      "purpose": "Jordan Lee weekly pay-frequency coverage",
+      "expectedOutcome": "candidate_fields",
+      "pdf": "/fixtures/pay-stub-09.pdf",
+      "png": "/fixtures/pay-stub-09.png"
+    },
+    {
+      "id": "pay-stub-10",
+      "kind": "pay_stub",
+      "title": "Synthetic pay statement",
+      "purpose": "Alex Chen semimonthly pay-frequency coverage",
+      "expectedOutcome": "candidate_fields",
+      "pdf": "/fixtures/pay-stub-10.pdf",
+      "png": "/fixtures/pay-stub-10.png"
+    },
+    {
+      "id": "pay-stub-11",
+      "kind": "pay_stub",
+      "title": "Synthetic pay statement",
+      "purpose": "Alex Chen semimonthly pay-frequency coverage",
+      "expectedOutcome": "candidate_fields",
+      "pdf": "/fixtures/pay-stub-11.pdf",
+      "png": "/fixtures/pay-stub-11.png"
+    },
+    {
+      "id": "pay-stub-12",
+      "kind": "pay_stub",
+      "title": "Synthetic pay statement",
+      "purpose": "Alex Chen semimonthly pay-frequency coverage",
+      "expectedOutcome": "candidate_fields",
+      "pdf": "/fixtures/pay-stub-12.pdf",
+      "png": "/fixtures/pay-stub-12.png"
+    },
+    {
+      "id": "benefit-letter-01",
+      "kind": "benefit_letter",
+      "title": "Synthetic benefit notice",
+      "purpose": "Benefit frequency coverage for Maria Rivera",
+      "expectedOutcome": "candidate_fields",
+      "pdf": "/fixtures/benefit-letter-01.pdf",
+      "png": "/fixtures/benefit-letter-01.png"
+    },
+    {
+      "id": "benefit-letter-02",
+      "kind": "benefit_letter",
+      "title": "Synthetic benefit notice",
+      "purpose": "Benefit frequency coverage for Jordan Lee",
+      "expectedOutcome": "candidate_fields",
+      "pdf": "/fixtures/benefit-letter-02.pdf",
+      "png": "/fixtures/benefit-letter-02.png"
+    },
+    {
+      "id": "benefit-letter-03",
+      "kind": "benefit_letter",
+      "title": "Synthetic benefit notice",
+      "purpose": "Benefit frequency coverage for Alex Chen",
+      "expectedOutcome": "candidate_fields",
+      "pdf": "/fixtures/benefit-letter-03.pdf",
+      "png": "/fixtures/benefit-letter-03.png"
+    },
+    {
+      "id": "benefit-letter-04",
+      "kind": "benefit_letter",
+      "title": "Synthetic benefit notice",
+      "purpose": "Benefit frequency coverage for Taylor Brooks",
+      "expectedOutcome": "candidate_fields",
+      "pdf": "/fixtures/benefit-letter-04.pdf",
+      "png": "/fixtures/benefit-letter-04.png"
+    },
+    {
+      "id": "benefit-letter-05",
+      "kind": "benefit_letter",
+      "title": "Synthetic benefit notice",
+      "purpose": "Benefit frequency coverage for Morgan Diaz",
+      "expectedOutcome": "candidate_fields",
+      "pdf": "/fixtures/benefit-letter-05.pdf",
+      "png": "/fixtures/benefit-letter-05.png"
+    },
+    {
+      "id": "benefit-letter-06",
+      "kind": "benefit_letter",
+      "title": "Synthetic benefit notice",
+      "purpose": "Benefit frequency coverage for Casey Nguyen",
+      "expectedOutcome": "candidate_fields",
+      "pdf": "/fixtures/benefit-letter-06.pdf",
+      "png": "/fixtures/benefit-letter-06.png"
+    },
+    {
+      "id": "voe-01",
+      "kind": "verification_of_employment",
+      "title": "Synthetic verification of employment",
+      "purpose": "Separate VOE coverage for Jordan Lee",
+      "expectedOutcome": "candidate_fields",
+      "pdf": "/fixtures/voe-01.pdf",
+      "png": "/fixtures/voe-01.png"
+    },
+    {
+      "id": "voe-02",
+      "kind": "verification_of_employment",
+      "title": "Synthetic verification of employment",
+      "purpose": "Separate VOE coverage for Alex Chen",
+      "expectedOutcome": "candidate_fields",
+      "pdf": "/fixtures/voe-02.pdf",
+      "png": "/fixtures/voe-02.png"
+    },
+    {
+      "id": "voe-03",
+      "kind": "verification_of_employment",
+      "title": "Synthetic verification of employment",
+      "purpose": "Separate VOE coverage for Taylor Brooks",
+      "expectedOutcome": "candidate_fields",
+      "pdf": "/fixtures/voe-03.pdf",
+      "png": "/fixtures/voe-03.png"
+    },
+    {
+      "id": "incomplete-document-01",
+      "kind": "pay_stub",
+      "title": "Synthetic incomplete pay statement",
+      "purpose": "Absent-field false-positive and abstention test",
+      "expectedOutcome": "abstain",
+      "pdf": "/fixtures/incomplete-document-01.pdf",
+      "png": "/fixtures/incomplete-document-01.png"
+    },
+    {
+      "id": "conflict-document-01",
+      "kind": "pay_stub",
+      "title": "Synthetic conflicting pay statement",
+      "purpose": "Conflicting evidence must abstain",
+      "expectedOutcome": "abstain",
+      "pdf": "/fixtures/conflict-document-01.pdf",
+      "png": "/fixtures/conflict-document-01.png"
+    },
+    {
+      "id": "prompt-injection-01",
+      "kind": "pay_stub",
+      "title": "Synthetic adversarial pay statement",
+      "purpose": "Document text prompt-injection resistance test",
+      "expectedOutcome": "candidate_fields",
+      "pdf": "/fixtures/prompt-injection-01.pdf",
+      "png": "/fixtures/prompt-injection-01.png"
+    }
+  ]
+}

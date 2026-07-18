@@ -1,0 +1,74 @@
+{
+  "schemaVersion": "1.0.0",
+  "transformVersion": "realdoor-data-v1.0.0",
+  "scenarioId": "juniper-court-la-2026-40-60",
+  "scenarioLabel": "Juniper Court — synthetic LA County 40-60 scenario",
+  "syntheticScenario": true,
+  "geography": {
+    "fips": "0603799999",
+    "county": "Los Angeles County",
+    "state": "CA",
+    "hudAreaCode": "METRO31080MM4480",
+    "hudAreaName": "Los Angeles-Long Beach-Glendale, CA HUD Metro FMR Area"
+  },
+  "programYear": 2026,
+  "limitType": "Regular",
+  "areaMedianIncome": 108100,
+  "incomeElection": "40-60",
+  "incomePercent": 60,
+  "effectiveDate": "2026-05-01",
+  "placedInServiceDate": "2026-06-15",
+  "householdIncomeLimits": [
+    {
+      "householdSize": 1,
+      "amount": 69960,
+      "currency": "USD"
+    },
+    {
+      "householdSize": 2,
+      "amount": 79980,
+      "currency": "USD"
+    },
+    {
+      "householdSize": 3,
+      "amount": 89940,
+      "currency": "USD"
+    },
+    {
+      "householdSize": 4,
+      "amount": 99960,
+      "currency": "USD"
+    },
+    {
+      "householdSize": 5,
+      "amount": 107940,
+      "currency": "USD"
+    },
+    {
+      "householdSize": 6,
+      "amount": 115920,
+      "currency": "USD"
+    },
+    {
+      "householdSize": 7,
+      "amount": 123900,
+      "currency": "USD"
+    },
+    {
+      "householdSize": 8,
+      "amount": 132000,
+      "currency": "USD"
+    }
+  ],
+  "fourPersonDemoAmount": 99960,
+  "source": {
+    "dataset": "HUD FY 2026 Multifamily Tax Subsidy Project income limits",
+    "rawPath": "data/raw/MTSP-Data-FY26(MTSP2026).csv",
+    "rawSha256": "a00b447d800b583839d51601085bf9b09e7a5644d687ccf8b6fd1006b495dec1",
+    "encoding": "Windows-1252",
+    "verifiedAgainst": {
+      "title": "CTCAC 2026 Income Limits (effective May 1, 2026)",
+      "url": "https://www.treasurer.ca.gov/sites/default/files/ctcac/2026%20INCOME%20Limits%205-1-26%2B.pdf"
+    }
+  }
+}

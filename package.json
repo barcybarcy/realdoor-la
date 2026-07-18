@@ -1,0 +1,55 @@
+{
+  "name": "realdoor-la",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Synthetic-only LIHTC document readiness research prototype for Los Angeles County.",
+  "scripts": {
+    "postinstall": "node scripts/copy_pdf_worker.mjs",
+    "dev": "next dev",
+    "build": "npm run data:validate && next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
+    "eval:fixtures": "node scripts/evaluate_fixtures.mjs",
+    "data:build": "python3 scripts/build_data.py && python3 scripts/generate_fixtures.py",
+    "data:validate": "python3 scripts/validate_data.py"
+  },
+  "dependencies": {
+    "decimal.js": "latest",
+    "fflate": "latest",
+    "lucide-react": "latest",
+    "next": "latest",
+    "openai": "latest",
+    "pdf-lib": "latest",
+    "pdfjs-dist": "latest",
+    "react": "latest",
+    "react-dom": "latest",
+    "tesseract.js": "latest",
+    "zod": "latest"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "latest",
+    "@playwright/test": "latest",
+    "@testing-library/jest-dom": "latest",
+    "@testing-library/react": "latest",
+    "@testing-library/user-event": "latest",
+    "@types/node": "latest",
+    "@types/react": "latest",
+    "@types/react-dom": "latest",
+    "eslint": "latest",
+    "eslint-config-next": "latest",
+    "jsdom": "latest",
+    "typescript": "latest",
+    "vitest": "latest"
+  },
+  "engines": {
+    "node": ">=20.12"
+  },
+  "overrides": {
+    "postcss": "8.5.19"
+  }
+}

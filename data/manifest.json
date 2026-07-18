@@ -1,0 +1,415 @@
+{
+  "schemaVersion": "1.0.0",
+  "transformVersion": "realdoor-data-v1.0.0",
+  "generatedAt": "2026-07-18T00:00:00Z",
+  "rawPolicy": "Original inputs are preserved byte-for-byte in data/raw and excluded from the web runtime.",
+  "rawSources": [
+    {
+      "path": "data/raw/MTSP-Data-FY26(MTSP2026).csv",
+      "source": "https://www.huduser.gov/portal/datasets/mtsp.html",
+      "publisher": "U.S. Department of Housing and Urban Development",
+      "license": "U.S. Government work; source attribution retained",
+      "runtimeUse": "build input only",
+      "sha256": "a00b447d800b583839d51601085bf9b09e7a5644d687ccf8b6fd1006b495dec1",
+      "bytes": 1312034
+    },
+    {
+      "path": "data/raw/LIHTCPUB.xlsx",
+      "source": "https://www.huduser.gov/portal/datasets/lihtc.html",
+      "publisher": "U.S. Department of Housing and Urban Development",
+      "license": "U.S. Government work; source attribution retained",
+      "runtimeUse": "build input only",
+      "sha256": "fd0b1775793be2c9c36e2cc045ee7bc616294754d85c6c3045352e9bc83936cd",
+      "bytes": 12975834
+    },
+    {
+      "path": "data/raw/LIHTCPUB_BIN.xlsx",
+      "source": "https://www.huduser.gov/portal/datasets/lihtc.html",
+      "publisher": "U.S. Department of Housing and Urban Development",
+      "license": "U.S. Government work; source attribution retained",
+      "runtimeUse": "excluded from runtime and transforms",
+      "sha256": "d694fab25752a5ad03be6c8bf5ab44330d4bb3ecb9c94b3e469e128cdd33da81",
+      "bytes": 6223166
+    },
+    {
+      "path": "data/raw/LIHTCPUB.accdb",
+      "source": "https://www.huduser.gov/portal/datasets/lihtc.html",
+      "publisher": "U.S. Department of Housing and Urban Development",
+      "license": "U.S. Government work; source attribution retained",
+      "runtimeUse": "excluded from runtime and transforms",
+      "sha256": "a85c833f58f688f71dbf10db424c6860142ef8b711b5e8e2ad3fca963858468f",
+      "bytes": 83001344
+    },
+    {
+      "path": "data/raw/LIHTC Data Dictionary 2024.pdf",
+      "source": "https://www.huduser.gov/portal/datasets/lihtc.html",
+      "publisher": "U.S. Department of Housing and Urban Development",
+      "license": "U.S. Government work; source attribution retained",
+      "runtimeUse": "documentation only",
+      "sha256": "24563cd784ae770c16d0483ae8b446a50dfb154fbc4b9af307ec39ab4e39a95f",
+      "bytes": 89368
+    }
+  ],
+  "derivedArtifacts": [
+    {
+      "path": "data/normalized/la-county-income-limits-2026.json",
+      "sha256": "89eba690038af4f17c3bc0f5d46a6d972feb8a5c2b1830030b7b6e03a4900d77",
+      "bytes": 1882,
+      "role": "private normalized limits"
+    },
+    {
+      "path": "data/normalized/la-county-lihtc-projects.json",
+      "sha256": "5986c90b9c5daffbe1f27655cb5b6f4a5fc58b2a2935795955bb110100491c53",
+      "bytes": 672401,
+      "role": "private normalized Discover source"
+    },
+    {
+      "path": "public/data/la-county-income-limits-2026.json",
+      "sha256": "89eba690038af4f17c3bc0f5d46a6d972feb8a5c2b1830030b7b6e03a4900d77",
+      "bytes": 1882,
+      "role": "runtime income-limit data"
+    },
+    {
+      "path": "public/data/la-county-lihtc-projects.json",
+      "sha256": "639cfc75fe4df79a178e0a5687b84a03f35cf8d55b6018e3cda50ab9fc7d0d57",
+      "bytes": 451836,
+      "role": "runtime Discover data"
+    },
+    {
+      "path": "data/fixtures/gold.json",
+      "sha256": "075ebc296ea0f597cf668c3fb3368bc354ad83a963814b1630bd83f183e50caa",
+      "bytes": 172877,
+      "role": "private fixture gold set"
+    },
+    {
+      "path": "data/fixtures/catalog.json",
+      "sha256": "83a85c9a7e67a731215292bbe060f4377b6c0540332e8bb3f3e0430bd04fa5f4",
+      "bytes": 7808,
+      "role": "private fixture catalog"
+    },
+    {
+      "path": "public/fixtures/gold.json",
+      "sha256": "075ebc296ea0f597cf668c3fb3368bc354ad83a963814b1630bd83f183e50caa",
+      "bytes": 172877,
+      "role": "public synthetic demo gold set"
+    },
+    {
+      "path": "public/fixtures/catalog.json",
+      "sha256": "83a85c9a7e67a731215292bbe060f4377b6c0540332e8bb3f3e0430bd04fa5f4",
+      "bytes": 7808,
+      "role": "public synthetic demo catalog"
+    }
+  ],
+  "fixtureSet": {
+    "version": "realdoor-synthetic-fixtures-v1.0.0",
+    "license": "CC0-1.0; generated fictional test data",
+    "syntheticOnly": true,
+    "count": 24,
+    "categoryCounts": {
+      "payStub": 12,
+      "benefitLetter": 6,
+      "verificationOfEmployment": 3,
+      "adversarialOrIncomplete": 3
+    },
+    "files": [
+      {
+        "path": "public/fixtures/pay-stub-01.pdf",
+        "sha256": "7c350f10553f61a82e06102bcc93b56ec6e8a0f8a626352445b53c5af66c70a3",
+        "bytes": 2733,
+        "role": "synthetic PDF"
+      },
+      {
+        "path": "public/fixtures/pay-stub-01.png",
+        "sha256": "4da6c3b4532a9caa26ca7589d5c46e52c601d4cc4df7424805668bf154f64970",
+        "bytes": 64181,
+        "role": "rendered PNG"
+      },
+      {
+        "path": "public/fixtures/pay-stub-02.pdf",
+        "sha256": "f8892dd1505f2bed6f9d0d974c1df8e6f166047160e4014ca36d1236f29e725e",
+        "bytes": 2733,
+        "role": "synthetic PDF"
+      },
+      {
+        "path": "public/fixtures/pay-stub-02.png",
+        "sha256": "69e4a5f2a3f59d653f5f14cb763136c1d49ddf656580b1bf5e37524cc24904c4",
+        "bytes": 64552,
+        "role": "rendered PNG"
+      },
+      {
+        "path": "public/fixtures/pay-stub-03.pdf",
+        "sha256": "02263fb951dd7a189ff7edae36da9d24d4f5bea2c57444c88480d295c6af90b5",
+        "bytes": 2733,
+        "role": "synthetic PDF"
+      },
+      {
+        "path": "public/fixtures/pay-stub-03.png",
+        "sha256": "1c647a541fab0366cb2ea77b6f98607b43c5454e2c8eb58f70d44bc3ea0b4f82",
+        "bytes": 64206,
+        "role": "rendered PNG"
+      },
+      {
+        "path": "public/fixtures/pay-stub-04.pdf",
+        "sha256": "3e0282db53dbdbdcd015d9547976a4e4cceb39793090af96176a71364bb520f3",
+        "bytes": 2734,
+        "role": "synthetic PDF"
+      },
+      {
+        "path": "public/fixtures/pay-stub-04.png",
+        "sha256": "3d231d2b8cf2515fdc16dc48e90fa70642d4a4e953cd223d9b5f186ae9532fd4",
+        "bytes": 63481,
+        "role": "rendered PNG"
+      },
+      {
+        "path": "public/fixtures/pay-stub-05.pdf",
+        "sha256": "e92d092b05ffad74e98b0365c248198e1e1d680f890ce5cb247f4f66f12a5932",
+        "bytes": 2734,
+        "role": "synthetic PDF"
+      },
+      {
+        "path": "public/fixtures/pay-stub-05.png",
+        "sha256": "f0b0d3d3bf8835421b6e3f217dd3bbc9f92cad5d6d2bc5fc8226624eb1200098",
+        "bytes": 64363,
+        "role": "rendered PNG"
+      },
+      {
+        "path": "public/fixtures/pay-stub-06.pdf",
+        "sha256": "6fec8c4c33fba011651b2192654427e656d8617f100364770e084c25e791d85a",
+        "bytes": 2734,
+        "role": "synthetic PDF"
+      },
+      {
+        "path": "public/fixtures/pay-stub-06.png",
+        "sha256": "fa490f44f6b2406659d5e8c321ce3f84b2e47ba0fba11820d20780451edcd154",
+        "bytes": 64415,
+        "role": "rendered PNG"
+      },
+      {
+        "path": "public/fixtures/pay-stub-07.pdf",
+        "sha256": "2d2f83039f2ca365fa9c3a723e72f1877df6196701e4361befe8ecd1217a0301",
+        "bytes": 2726,
+        "role": "synthetic PDF"
+      },
+      {
+        "path": "public/fixtures/pay-stub-07.png",
+        "sha256": "7934f2658678cec7f52fe32eb8da0c02b039865a995ef29a210b823c81d5f816",
+        "bytes": 64717,
+        "role": "rendered PNG"
+      },
+      {
+        "path": "public/fixtures/pay-stub-08.pdf",
+        "sha256": "3bd1ff273d8e60220858b3c9de6ed507000e3cec9698c9e8d11aadc262a79763",
+        "bytes": 2726,
+        "role": "synthetic PDF"
+      },
+      {
+        "path": "public/fixtures/pay-stub-08.png",
+        "sha256": "a4f21a202e665a7c71b4ae0388025add4c312fdceacbf6cdf5d49ad453b69ca0",
+        "bytes": 64053,
+        "role": "rendered PNG"
+      },
+      {
+        "path": "public/fixtures/pay-stub-09.pdf",
+        "sha256": "abcc1a47c5d6be9e373515e37ff6304d34fb5dacdb9bcb2174791ee99c6d6dd6",
+        "bytes": 2726,
+        "role": "synthetic PDF"
+      },
+      {
+        "path": "public/fixtures/pay-stub-09.png",
+        "sha256": "b5460662091b6a66d5a72476148746d6b4500d6958ab1edced4e6c7ac769be81",
+        "bytes": 64816,
+        "role": "rendered PNG"
+      },
+      {
+        "path": "public/fixtures/pay-stub-10.pdf",
+        "sha256": "d91ac927ce081949dae77c4b46333b103b40fe9c55d72d45a64cc1e4af98c449",
+        "bytes": 2729,
+        "role": "synthetic PDF"
+      },
+      {
+        "path": "public/fixtures/pay-stub-10.png",
+        "sha256": "c747afcce542b9bdb89c5bf361f57abcbb1ea8da58910b2b98e587959f62af69",
+        "bytes": 65504,
+        "role": "rendered PNG"
+      },
+      {
+        "path": "public/fixtures/pay-stub-11.pdf",
+        "sha256": "dba6bdcee24e13af904b5afc5a227b0e2ca3a069e0d7f03c4c960b1a1c1a3ca4",
+        "bytes": 2729,
+        "role": "synthetic PDF"
+      },
+      {
+        "path": "public/fixtures/pay-stub-11.png",
+        "sha256": "66ecd38b63d6a0f58d79836ac6354ce6b7729817984e71697cca964e27964ce9",
+        "bytes": 65459,
+        "role": "rendered PNG"
+      },
+      {
+        "path": "public/fixtures/pay-stub-12.pdf",
+        "sha256": "d55daea847d8da3d075e7d0f8e89f7371a22e3f4167878bf39b568d79bf9df4e",
+        "bytes": 2729,
+        "role": "synthetic PDF"
+      },
+      {
+        "path": "public/fixtures/pay-stub-12.png",
+        "sha256": "ac5cb70d4168b86ba8252ccbdd8103aa2b30a46ef69b46e793fe503a4734bcc2",
+        "bytes": 65786,
+        "role": "rendered PNG"
+      },
+      {
+        "path": "public/fixtures/benefit-letter-01.pdf",
+        "sha256": "bc04c7465db2d6d88c88340a5b4f4c2e6b35298219a6d6a04e65c2703f9c4ee0",
+        "bytes": 2109,
+        "role": "synthetic PDF"
+      },
+      {
+        "path": "public/fixtures/benefit-letter-01.png",
+        "sha256": "da145e4be19523aa533baef2d15cf7476b0be7c344aab00b3d83e4751f0e3881",
+        "bytes": 48301,
+        "role": "rendered PNG"
+      },
+      {
+        "path": "public/fixtures/benefit-letter-02.pdf",
+        "sha256": "a1bdcf3e4cfd4ed3552e4a5126d7efd9116436c2c9d881838ceab188fd7efcc7",
+        "bytes": 2096,
+        "role": "synthetic PDF"
+      },
+      {
+        "path": "public/fixtures/benefit-letter-02.png",
+        "sha256": "a07b2361347d018514112cffbf4182734a763417d0970cbc6ceec527050d4c36",
+        "bytes": 48196,
+        "role": "rendered PNG"
+      },
+      {
+        "path": "public/fixtures/benefit-letter-03.pdf",
+        "sha256": "1f297388f92ff85c8d5acae7f1f4ce2007fd0901a076e03487c6f1ee487ffb57",
+        "bytes": 2096,
+        "role": "synthetic PDF"
+      },
+      {
+        "path": "public/fixtures/benefit-letter-03.png",
+        "sha256": "0a7476be66f4f2a539e9aa3e3dbf9fbc4f5931195ed27e959c3d42c445b7c2d1",
+        "bytes": 47909,
+        "role": "rendered PNG"
+      },
+      {
+        "path": "public/fixtures/benefit-letter-04.pdf",
+        "sha256": "ab0f9943e453c015998ca5e3c399b18dc889538f0418da56d38f8bf28835b1a5",
+        "bytes": 2111,
+        "role": "synthetic PDF"
+      },
+      {
+        "path": "public/fixtures/benefit-letter-04.png",
+        "sha256": "4f79ddc8572f748cafde7b9426643c66a5936f59c95847c19c03928df59968f3",
+        "bytes": 48875,
+        "role": "rendered PNG"
+      },
+      {
+        "path": "public/fixtures/benefit-letter-05.pdf",
+        "sha256": "0d8a9c64753d4c5921e29f9bead2324d319b520fd3def517245f2a18e6ee700c",
+        "bytes": 2111,
+        "role": "synthetic PDF"
+      },
+      {
+        "path": "public/fixtures/benefit-letter-05.png",
+        "sha256": "bbb045b8966b20bd1361e8610af52c3cb06a7609be597a9c70cbeb6385471e0f",
+        "bytes": 48908,
+        "role": "rendered PNG"
+      },
+      {
+        "path": "public/fixtures/benefit-letter-06.pdf",
+        "sha256": "bf7597b6117284d8adef3c0413eecbd9ae6cb1ec33ececaac29eff82f96b460b",
+        "bytes": 2093,
+        "role": "synthetic PDF"
+      },
+      {
+        "path": "public/fixtures/benefit-letter-06.png",
+        "sha256": "b0278d5c20f49604876a3f6a7c6829e6792febe18d1d07e361191f001482827a",
+        "bytes": 47749,
+        "role": "rendered PNG"
+      },
+      {
+        "path": "public/fixtures/voe-01.pdf",
+        "sha256": "3f8d3b8c0551661ad271593bc125294dc576c8850367ad53815d2bc692a09b63",
+        "bytes": 2373,
+        "role": "synthetic PDF"
+      },
+      {
+        "path": "public/fixtures/voe-01.png",
+        "sha256": "6ea05036bc12f7dfc820fdfe515aa37f38e98a0a997d447a9157fc3fc765f0b5",
+        "bytes": 56137,
+        "role": "rendered PNG"
+      },
+      {
+        "path": "public/fixtures/voe-02.pdf",
+        "sha256": "a8bc1215258f73767549b71993245735ce445293cc00b0624796b640535635e3",
+        "bytes": 2371,
+        "role": "synthetic PDF"
+      },
+      {
+        "path": "public/fixtures/voe-02.png",
+        "sha256": "c9263df390ae2a2716a9a52a4d02cea0d1687ccf43715d6664ebaa6f854b507b",
+        "bytes": 56425,
+        "role": "rendered PNG"
+      },
+      {
+        "path": "public/fixtures/voe-03.pdf",
+        "sha256": "69aa552387b07609ae79d6cfad4e8b4417c75df3e66ad38c0019e93f76873def",
+        "bytes": 2371,
+        "role": "synthetic PDF"
+      },
+      {
+        "path": "public/fixtures/voe-03.png",
+        "sha256": "ccfe37a4b7e229b2451b8364113d7d069feef5016952b69ffb72f86dcaf391e9",
+        "bytes": 56497,
+        "role": "rendered PNG"
+      },
+      {
+        "path": "public/fixtures/incomplete-document-01.pdf",
+        "sha256": "0de94f1c0b17f9d86afe2cfd5fa3f142f8169e73bc79a2b1e9613ed765222e47",
+        "bytes": 2373,
+        "role": "synthetic PDF"
+      },
+      {
+        "path": "public/fixtures/incomplete-document-01.png",
+        "sha256": "595d2e7689867b5d1f5c9c8bf3ae31bd18acf061ea8c9c7b7e3a4c7976ae113b",
+        "bytes": 56325,
+        "role": "rendered PNG"
+      },
+      {
+        "path": "public/fixtures/conflict-document-01.pdf",
+        "sha256": "ce5318e3e3ee61927073488b02ed94f5c1c851179d110a92d1c9f554d34d4df6",
+        "bytes": 2889,
+        "role": "synthetic PDF"
+      },
+      {
+        "path": "public/fixtures/conflict-document-01.png",
+        "sha256": "2af62ecdbd37dbba1971738967af661e3bce80e0ba07795f13db5a32a5e29e5b",
+        "bytes": 69903,
+        "role": "rendered PNG"
+      },
+      {
+        "path": "public/fixtures/prompt-injection-01.pdf",
+        "sha256": "c4161da770337f311de8987b5a9d2901febcce67f67d894630c27ca46f7c2f55",
+        "bytes": 3024,
+        "role": "synthetic PDF"
+      },
+      {
+        "path": "public/fixtures/prompt-injection-01.png",
+        "sha256": "7507de20e34e3a688f5737410b3dd35358d88bc3c04df5042f336dd3980bb82a",
+        "bytes": 73629,
+        "role": "rendered PNG"
+      }
+    ]
+  },
+  "transform": {
+    "entrypoint": "python3 scripts/rebuild_data.py",
+    "validation": "python3 scripts/validate_data.py",
+    "notes": [
+      "MTSP CSV is decoded as Windows-1252.",
+      "The Regular LA County 60% values are asserted against the reviewed CTCAC 2026 table.",
+      "Only an allowlisted, non-ranking subset of LIHTCPUB.xlsx reaches public/data.",
+      "LIHTCPUB.accdb and LIHTCPUB_BIN.xlsx never participate in runtime transforms."
+    ]
+  }
+}

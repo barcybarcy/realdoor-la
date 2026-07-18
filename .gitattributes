@@ -1,0 +1,8 @@
+# Preserve source datasets byte-for-byte and keep large source files out of text diffs.
+data/raw/** binary
+
+# Treat generated and source binary artifacts as binary.
+*.accdb binary
+*.xlsx binary
+*.pdf binary
+*.png binary

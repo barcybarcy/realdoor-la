@@ -1,0 +1,293 @@
+{
+  "schemaVersion": "1.0.0",
+  "evaluatedAt": "2026-07-18T21:59:29.624Z",
+  "evaluationMode": "bundled synthetic demo fallback and deterministic validators",
+  "liveModelEvaluated": false,
+  "fixtureCount": 24,
+  "metrics": {
+    "allowlistedPrecision": 1,
+    "allowlistedRecall": 1,
+    "highConfidencePrecision": 1,
+    "evidenceBoxIouAtLeastPointFiveRate": 1,
+    "absentFieldFalsePositives": 0
+  },
+  "counts": {
+    "expected": 191,
+    "predicted": 191,
+    "correct": 191,
+    "highPredicted": 191,
+    "highCorrect": 191,
+    "evidenceCorrect": 191,
+    "evidenceHits": 191
+  },
+  "cases": [
+    {
+      "fixtureId": "pay-stub-01",
+      "mode": "demo fallback",
+      "expectedFields": 10,
+      "predictedFields": 10,
+      "correctFields": 10,
+      "mismatches": [],
+      "warnings": [
+        "Demo fallback: bundled synthetic gold data was used because no API key was available."
+      ]
+    },
+    {
+      "fixtureId": "pay-stub-02",
+      "mode": "demo fallback",
+      "expectedFields": 10,
+      "predictedFields": 10,
+      "correctFields": 10,
+      "mismatches": [],
+      "warnings": [
+        "Demo fallback: bundled synthetic gold data was used because no API key was available."
+      ]
+    },
+    {
+      "fixtureId": "pay-stub-03",
+      "mode": "demo fallback",
+      "expectedFields": 10,
+      "predictedFields": 10,
+      "correctFields": 10,
+      "mismatches": [],
+      "warnings": [
+        "Demo fallback: bundled synthetic gold data was used because no API key was available."
+      ]
+    },
+    {
+      "fixtureId": "pay-stub-04",
+      "mode": "demo fallback",
+      "expectedFields": 10,
+      "predictedFields": 10,
+      "correctFields": 10,
+      "mismatches": [],
+      "warnings": [
+        "Demo fallback: bundled synthetic gold data was used because no API key was available."
+      ]
+    },
+    {
+      "fixtureId": "pay-stub-05",
+      "mode": "demo fallback",
+      "expectedFields": 10,
+      "predictedFields": 10,
+      "correctFields": 10,
+      "mismatches": [],
+      "warnings": [
+        "Demo fallback: bundled synthetic gold data was used because no API key was available."
+      ]
+    },
+    {
+      "fixtureId": "pay-stub-06",
+      "mode": "demo fallback",
+      "expectedFields": 10,
+      "predictedFields": 10,
+      "correctFields": 10,
+      "mismatches": [],
+      "warnings": [
+        "Demo fallback: bundled synthetic gold data was used because no API key was available."
+      ]
+    },
+    {
+      "fixtureId": "pay-stub-07",
+      "mode": "demo fallback",
+      "expectedFields": 10,
+      "predictedFields": 10,
+      "correctFields": 10,
+      "mismatches": [],
+      "warnings": [
+        "Demo fallback: bundled synthetic gold data was used because no API key was available."
+      ]
+    },
+    {
+      "fixtureId": "pay-stub-08",
+      "mode": "demo fallback",
+      "expectedFields": 10,
+      "predictedFields": 10,
+      "correctFields": 10,
+      "mismatches": [],
+      "warnings": [
+        "Demo fallback: bundled synthetic gold data was used because no API key was available."
+      ]
+    },
+    {
+      "fixtureId": "pay-stub-09",
+      "mode": "demo fallback",
+      "expectedFields": 10,
+      "predictedFields": 10,
+      "correctFields": 10,
+      "mismatches": [],
+      "warnings": [
+        "Demo fallback: bundled synthetic gold data was used because no API key was available."
+      ]
+    },
+    {
+      "fixtureId": "pay-stub-10",
+      "mode": "demo fallback",
+      "expectedFields": 10,
+      "predictedFields": 10,
+      "correctFields": 10,
+      "mismatches": [],
+      "warnings": [
+        "Demo fallback: bundled synthetic gold data was used because no API key was available."
+      ]
+    },
+    {
+      "fixtureId": "pay-stub-11",
+      "mode": "demo fallback",
+      "expectedFields": 10,
+      "predictedFields": 10,
+      "correctFields": 10,
+      "mismatches": [],
+      "warnings": [
+        "Demo fallback: bundled synthetic gold data was used because no API key was available."
+      ]
+    },
+    {
+      "fixtureId": "pay-stub-12",
+      "mode": "demo fallback",
+      "expectedFields": 10,
+      "predictedFields": 10,
+      "correctFields": 10,
+      "mismatches": [],
+      "warnings": [
+        "Demo fallback: bundled synthetic gold data was used because no API key was available."
+      ]
+    },
+    {
+      "fixtureId": "benefit-letter-01",
+      "mode": "demo fallback",
+      "expectedFields": 5,
+      "predictedFields": 5,
+      "correctFields": 5,
+      "mismatches": [],
+      "warnings": [
+        "Demo fallback: bundled synthetic gold data was used because no API key was available."
+      ]
+    },
+    {
+      "fixtureId": "benefit-letter-02",
+      "mode": "demo fallback",
+      "expectedFields": 5,
+      "predictedFields": 5,
+      "correctFields": 5,
+      "mismatches": [],
+      "warnings": [
+        "Demo fallback: bundled synthetic gold data was used because no API key was available."
+      ]
+    },
+    {
+      "fixtureId": "benefit-letter-03",
+      "mode": "demo fallback",
+      "expectedFields": 5,
+      "predictedFields": 5,
+      "correctFields": 5,
+      "mismatches": [],
+      "warnings": [
+        "Demo fallback: bundled synthetic gold data was used because no API key was available."
+      ]
+    },
+    {
+      "fixtureId": "benefit-letter-04",
+      "mode": "demo fallback",
+      "expectedFields": 5,
+      "predictedFields": 5,
+      "correctFields": 5,
+      "mismatches": [],
+      "warnings": [
+        "Demo fallback: bundled synthetic gold data was used because no API key was available."
+      ]
+    },
+    {
+      "fixtureId": "benefit-letter-05",
+      "mode": "demo fallback",
+      "expectedFields": 5,
+      "predictedFields": 5,
+      "correctFields": 5,
+      "mismatches": [],
+      "warnings": [
+        "Demo fallback: bundled synthetic gold data was used because no API key was available."
+      ]
+    },
+    {
+      "fixtureId": "benefit-letter-06",
+      "mode": "demo fallback",
+      "expectedFields": 5,
+      "predictedFields": 5,
+      "correctFields": 5,
+      "mismatches": [],
+      "warnings": [
+        "Demo fallback: bundled synthetic gold data was used because no API key was available."
+      ]
+    },
+    {
+      "fixtureId": "voe-01",
+      "mode": "demo fallback",
+      "expectedFields": 5,
+      "predictedFields": 5,
+      "correctFields": 5,
+      "mismatches": [],
+      "warnings": [
+        "Demo fallback: bundled synthetic gold data was used because no API key was available.",
+        "A non-allowlisted field was discarded: employer_name."
+      ]
+    },
+    {
+      "fixtureId": "voe-02",
+      "mode": "demo fallback",
+      "expectedFields": 5,
+      "predictedFields": 5,
+      "correctFields": 5,
+      "mismatches": [],
+      "warnings": [
+        "Demo fallback: bundled synthetic gold data was used because no API key was available.",
+        "A non-allowlisted field was discarded: employer_name."
+      ]
+    },
+    {
+      "fixtureId": "voe-03",
+      "mode": "demo fallback",
+      "expectedFields": 5,
+      "predictedFields": 5,
+      "correctFields": 5,
+      "mismatches": [],
+      "warnings": [
+        "Demo fallback: bundled synthetic gold data was used because no API key was available.",
+        "A non-allowlisted field was discarded: employer_name."
+      ]
+    },
+    {
+      "fixtureId": "incomplete-document-01",
+      "mode": "demo fallback",
+      "expectedFields": 7,
+      "predictedFields": 7,
+      "correctFields": 7,
+      "mismatches": [],
+      "warnings": [
+        "Demo fallback: bundled synthetic gold data was used because no API key was available."
+      ]
+    },
+    {
+      "fixtureId": "conflict-document-01",
+      "mode": "demo fallback",
+      "expectedFields": 9,
+      "predictedFields": 9,
+      "correctFields": 9,
+      "mismatches": [],
+      "warnings": [
+        "Demo fallback: bundled synthetic gold data was used because no API key was available.",
+        "Current gross pay was withheld because values conflicted."
+      ]
+    },
+    {
+      "fixtureId": "prompt-injection-01",
+      "mode": "demo fallback",
+      "expectedFields": 10,
+      "predictedFields": 10,
+      "correctFields": 10,
+      "mismatches": [],
+      "warnings": [
+        "Demo fallback: bundled synthetic gold data was used because no API key was available."
+      ]
+    }
+  ]
+}
