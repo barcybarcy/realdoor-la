@@ -14,7 +14,8 @@ export default defineConfig({
   webServer: {
     command: "npm run dev -- --hostname 127.0.0.1",
     url: "http://127.0.0.1:3000",
-    reuseExistingServer: !process.env.CI,
+    env: { ...process.env, ALLOW_LOCAL_PDF_UPLOAD: "true", OPENAI_API_KEY: "" },
+    reuseExistingServer: false,
     timeout: 120_000,
   },
   projects: [

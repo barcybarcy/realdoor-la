@@ -8,6 +8,9 @@ import { POST as rulesPost } from "../app/api/rules/answer/route";
 import type { EvidenceToken, ExtractionResult } from "./types";
 
 const originalApiKey = process.env.OPENAI_API_KEY;
+const originalLocalUpload = process.env.ALLOW_LOCAL_PDF_UPLOAD;
+const originalNodeEnv = process.env.NODE_ENV;
+const mutableEnv = process.env as Record<string, string | undefined>;
 
 beforeAll(() => {
   delete process.env.OPENAI_API_KEY;
@@ -16,6 +19,9 @@ beforeAll(() => {
 afterAll(() => {
   if (originalApiKey) process.env.OPENAI_API_KEY = originalApiKey;
   else delete process.env.OPENAI_API_KEY;
+  if (originalLocalUpload) process.env.ALLOW_LOCAL_PDF_UPLOAD = originalLocalUpload;
+  else delete process.env.ALLOW_LOCAL_PDF_UPLOAD;
+  mutableEnv.NODE_ENV = originalNodeEnv;
 });
 
 async function fixtureRequest(id = "pay-stub-01") {
@@ -108,6 +114,103 @@ describe("POST /api/extract", () => {
     );
     expect(response.status).toBe(415);
     expect((await response.json()).mode).toBe("safe abstention");
+  });
+
+  it("requires the explicit local-development upload flag", async () => {
+    const { fixture, image } = await fixtureRequest();
+    delete process.env.ALLOW_LOCAL_PDF_UPLOAD;
+    const response = await extractPost(
+      new Request("http://localhost/api/extract", {
+        method: "POST",
+        body: JSON.stringify({
+          pageImage: `data:image/png;base64,${image.toString("base64")}`,
+          tokenCatalog: fixture.tokens,
+          documentMetadata: {
+            source: "local-upload",
+            documentId: "local-test-document",
+            documentKind: fixture.kind,
+            pageNumber: 1,
+            synthetic: true,
+          },
+        }),
+      }),
+    );
+    expect(response.status).toBe(403);
+    expect((await response.json()).mode).toBe("safe abstention");
+  });
+
+  it("does not use fixture fallback for an enabled local upload without an API key", async () => {
+    const { fixture, image } = await fixtureRequest();
+    process.env.ALLOW_LOCAL_PDF_UPLOAD = "true";
+    mutableEnv.NODE_ENV = "test";
+    const response = await extractPost(
+      new Request("http://localhost/api/extract", {
+        method: "POST",
+        body: JSON.stringify({
+          pageImage: `data:image/png;base64,${image.toString("base64")}`,
+          tokenCatalog: fixture.tokens,
+          documentMetadata: {
+            source: "local-upload",
+            documentId: "local-test-document",
+            documentKind: fixture.kind,
+            pageNumber: 1,
+            synthetic: true,
+          },
+        }),
+      }),
+    );
+    expect(response.status).toBe(503);
+    const result = await response.json();
+    expect(result.mode).toBe("safe abstention");
+    expect(result.warnings[0]).toMatch(/OPENAI_API_KEY/);
+  });
+
+  it("requires local evidence tokens to match the declared page", async () => {
+    const { fixture, image } = await fixtureRequest();
+    process.env.ALLOW_LOCAL_PDF_UPLOAD = "true";
+    mutableEnv.NODE_ENV = "test";
+    const response = await extractPost(
+      new Request("http://localhost/api/extract", {
+        method: "POST",
+        body: JSON.stringify({
+          pageImage: `data:image/png;base64,${image.toString("base64")}`,
+          tokenCatalog: fixture.tokens,
+          documentMetadata: {
+            source: "local-upload",
+            documentId: "local-test-document",
+            documentKind: fixture.kind,
+            pageNumber: 2,
+            synthetic: true,
+          },
+        }),
+      }),
+    );
+    expect(response.status).toBe(400);
+    expect((await response.json()).warnings[0]).toMatch(/match the uploaded page/i);
+  });
+
+  it("blocks local uploads in production even when the flag is set", async () => {
+    const { fixture, image } = await fixtureRequest();
+    process.env.ALLOW_LOCAL_PDF_UPLOAD = "true";
+    mutableEnv.NODE_ENV = "production";
+    const response = await extractPost(
+      new Request("http://localhost/api/extract", {
+        method: "POST",
+        body: JSON.stringify({
+          pageImage: `data:image/png;base64,${image.toString("base64")}`,
+          tokenCatalog: fixture.tokens,
+          documentMetadata: {
+            source: "local-upload",
+            documentId: "local-test-document",
+            documentKind: fixture.kind,
+            pageNumber: 1,
+            synthetic: true,
+          },
+        }),
+      }),
+    );
+    expect(response.status).toBe(403);
+    mutableEnv.NODE_ENV = "test";
   });
 });
 

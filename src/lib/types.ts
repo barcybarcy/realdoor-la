@@ -173,3 +173,31 @@ export interface ExtractionResult {
   mode: "live" | "demo fallback" | "safe abstention";
 }
 
+interface ExtractionRequestBase {
+  pageImage: string;
+  tokenCatalog: EvidenceToken[];
+}
+
+export interface FixtureExtractionRequest extends ExtractionRequestBase {
+  documentMetadata: {
+    source?: "bundled-fixture";
+    documentId: string;
+    documentKind: DocumentKind;
+    fixtureId: string;
+    synthetic: true;
+  };
+}
+
+export interface LocalUploadExtractionRequest extends ExtractionRequestBase {
+  documentMetadata: {
+    source: "local-upload";
+    documentId: string;
+    documentKind: DocumentKind;
+    pageNumber: number;
+    synthetic: true;
+  };
+}
+
+export type ExtractionRequest =
+  | FixtureExtractionRequest
+  | LocalUploadExtractionRequest;

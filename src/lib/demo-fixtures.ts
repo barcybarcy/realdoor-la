@@ -268,7 +268,7 @@ export async function loadSyntheticFixtureExtraction(input: {
       ...result,
       mode: "demo fallback",
       warnings: [
-        "Demo fallback: bundled synthetic gold data was used because no API key was available.",
+        "Fixture fallback: bundled synthetic gold data was used because no API key was available.",
         ...result.warnings,
       ],
     };

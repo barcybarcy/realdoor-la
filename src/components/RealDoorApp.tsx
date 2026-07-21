@@ -6,7 +6,6 @@ import {
   ArrowRight,
   BookOpen,
   Building2,
-  Check,
   CheckCircle2,
   CircleHelp,
   Clock3,
@@ -22,18 +21,28 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
+  Upload,
   UserRound,
   XCircle,
 } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { buildReadinessPacket, downloadBytes, type PacketChecklistItem } from "@/client/packet";
-import { prepareSyntheticPdf, type PreparedPage } from "@/client/evidence";
+import { prepareSyntheticPdf, prepareUploadedPdf, type PreparedPage } from "@/client/evidence";
 import { calculateAnnualIncome, getThresholdScenario, type HouseholdSize } from "@/lib/income";
-import type { EvidenceToken, ExtractionResult, IncomeComponent } from "@/lib/types";
+import type { DocumentKind, EvidenceToken, ExtractionRequest, ExtractionResult, IncomeComponent, PaymentFrequency } from "@/lib/types";
 
 type Screen = "landing" | "consent" | "workspace";
 type JourneyStep = "profile" | "understand" | "prepare" | "discover";
 type FixtureKind = "standard" | "prompt-injection-01";
+
+interface ScreenGuideProps {
+  id: string;
+  context: string;
+  title: string;
+  description: string;
+  action: string;
+  next: string;
+}
 
 interface ReviewField {
   id: string;
@@ -43,6 +52,25 @@ interface ReviewField {
   confidence: "High" | "Medium";
   confirmed: boolean;
   box: { left: number; top: number; width: number; height: number };
+  page?: number;
+  evidenceText?: string;
+  conflict?: boolean;
+  edited?: boolean;
+}
+
+type UploadProgress = { stage: "idle" | "parsing" | "ocr" | "extracting" | "merging" | "done" | "error"; message: string };
+const LOCAL_UPLOAD_UI = process.env.NODE_ENV !== "production";
+
+const PAY_FREQUENCY_OPTIONS: ReadonlyArray<{ value: PaymentFrequency; label: string }> = [
+  { value: "weekly", label: "Weekly" },
+  { value: "biweekly", label: "Biweekly" },
+  { value: "semimonthly", label: "Semi-monthly" },
+  { value: "monthly", label: "Monthly" },
+];
+
+function canonicalPayFrequency(value: string): PaymentFrequency | "" {
+  const normalized = value.trim().toLowerCase().replace(/[\s-]/g, "");
+  return PAY_FREQUENCY_OPTIONS.find((option) => option.value === normalized)?.value ?? "";
 }
 
 interface DiscoverProject {
@@ -218,6 +246,28 @@ const CHECKLIST: PacketChecklistItem[] = [
   },
 ];
 
+function localUploadChecklist(fields: ReviewField[]): PacketChecklistItem[] {
+  const has = (...ids: string[]) => fields.some((field) => ids.includes(field.id));
+  const complete = (...ids: string[]) => fields.some((field) => ids.includes(field.id) && field.confirmed);
+  const item = (label: string, present: boolean, confirmed: boolean): PacketChecklistItem => ({
+    label,
+    status: present ? (confirmed ? "ready for human review" : "needs confirmation") : "not applicable",
+    note: present
+      ? confirmed ? "Extracted from the local synthetic PDF and confirmed by the user." : "Extracted from the local synthetic PDF but not yet confirmed."
+      : "This document type was not provided in the local test.",
+  });
+  return [
+    item("Pay document", has("current-gross", "pay-frequency"), complete("current-gross") && complete("pay-frequency")),
+    item("Benefit verification", has("benefit-gross", "benefit-frequency"), complete("benefit-gross") && complete("benefit-frequency")),
+    item("Verification of employment", has("expected-annual-income", "employment-start-date", "signature-date"), complete("expected-annual-income")),
+    {
+      label: "Application and property-specific requirements",
+      status: "needs confirmation",
+      note: "Not assessed from this local document. Confirm requirements with the property reviewer.",
+    },
+  ];
+}
+
 const DEFAULT_ANSWER = {
   mode: "answer" as const,
   text: "For this synthetic scenario, confirmed wage gross is averaged across unique pay periods and multiplied by 26 because the pay cycle is biweekly. The confirmed monthly benefit is multiplied by 12. YTD gross is used only as a cross-check and is not added again.",
@@ -264,38 +314,182 @@ async function requestSyntheticExtraction(fixtureId: string): Promise<{ result: 
   return { result, fixture };
 }
 
+async function requestUploadedPage(
+  page: PreparedPage,
+  documentId: string,
+  documentKind: DocumentKind,
+  signal: AbortSignal,
+): Promise<{ result: ExtractionResult; page: PreparedPage }> {
+  if (page.tokens.length === 0) {
+    return {
+      page,
+      result: {
+        documentId,
+        documentKind,
+        fields: [],
+        warnings: [`Page ${page.page} contained no usable text and was safely skipped.`],
+        mode: "safe abstention",
+      },
+    };
+  }
+  const body: ExtractionRequest = {
+    pageImage: page.imageDataUrl,
+    tokenCatalog: page.tokens,
+    documentMetadata: {
+      source: "local-upload",
+      documentId,
+      documentKind,
+      pageNumber: page.page,
+      synthetic: true,
+    },
+  };
+  const response = await fetch("/api/extract", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    cache: "no-store",
+    signal,
+    body: JSON.stringify(body),
+  });
+  const result = (await response.json()) as ExtractionResult;
+  if (!response.ok && !(response.status === 502 && result.mode === "safe abstention")) {
+    throw new Error(result.warnings[0] || `Page ${page.page} extraction failed.`);
+  }
+  return { result, page };
+}
+
+async function mapWithConcurrency<T, R>(
+  items: T[],
+  concurrency: number,
+  run: (item: T, index: number) => Promise<R>,
+) {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  async function worker() {
+    while (next < items.length) {
+      const index = next;
+      next += 1;
+      results[index] = await run(items[index], index);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, worker));
+  return results;
+}
+
+const REVIEW_FIELD_IDS: Partial<Record<import("@/lib/types").ExtractableFieldName, string>> = {
+  applicant_name: "applicant-name",
+  employer_name: "employer",
+  pay_period_start: "pay-period-start",
+  pay_period_end: "pay-period-end",
+  payment_date: "pay-date",
+  current_gross: "current-gross",
+  ytd_gross: "ytd-gross",
+  hours: "hours",
+  hourly_rate: "hourly-rate",
+  pay_frequency: "pay-frequency",
+  issuing_agency: "issuing-agency",
+  benefit_type: "benefit-type",
+  letter_date: "letter-date",
+  gross_benefit_amount: "benefit-gross",
+  benefit_frequency: "benefit-frequency",
+  employment_start_date: "employment-start-date",
+  expected_hours: "expected-hours",
+  expected_annual_income: "expected-annual-income",
+  signature_date: "signature-date",
+};
+
+function evidenceBox(tokens: EvidenceToken[]) {
+  if (!tokens.length) return { left: 0, top: 0, width: 0, height: 0 };
+  const left = Math.min(...tokens.map((token) => token.bbox.x));
+  const top = Math.min(...tokens.map((token) => token.bbox.y));
+  const right = Math.max(...tokens.map((token) => token.bbox.x + token.bbox.width));
+  const bottom = Math.max(...tokens.map((token) => token.bbox.y + token.bbox.height));
+  return { left: left * 100, top: top * 100, width: (right - left) * 100, height: (bottom - top) * 100 };
+}
+
+export function mergeUploadedExtractions(
+  extractions: Array<{ result: ExtractionResult; page: PreparedPage }>,
+) {
+  const candidates = new Map<string, Array<{ field: ExtractionResult["fields"][number]; page: PreparedPage }>>();
+  for (const extraction of extractions) {
+    for (const field of extraction.result.fields) {
+      if (field.status !== "candidate" || !field.normalizedValue) continue;
+      candidates.set(field.fieldName, [...(candidates.get(field.fieldName) ?? []), { field, page: extraction.page }]);
+    }
+  }
+  return [...candidates.entries()].map(([fieldName, matches]) => {
+    const first = matches[0];
+    const values = new Set(matches.map(({ field }) => field.normalizedValue));
+    const conflict = values.size > 1;
+    const tokenIds = new Set(first.field.evidenceTokenIds);
+    const tokens = first.page.tokens.filter((token) => tokenIds.has(token.id));
+    return {
+      id: REVIEW_FIELD_IDS[fieldName as keyof typeof REVIEW_FIELD_IDS] ?? fieldName.replaceAll("_", "-"),
+      label: first.field.label,
+      value: first.field.normalizedValue ?? first.field.value ?? "",
+      source: `Local test PDF · page ${first.page.page}`,
+      confidence: first.field.confidenceBand === "high" ? "High" : "Medium",
+      confirmed: false,
+      box: evidenceBox(tokens),
+      page: first.page.page,
+      evidenceText: tokens.map((token) => token.text).join(" "),
+      conflict,
+    } satisfies ReviewField;
+  });
+}
+
 function confirmedCalculation(fields: ReviewField[], householdSize: number) {
   const field = (id: string) => fields.find((candidate) => candidate.id === id);
   const payGross = field("current-gross");
   const payFrequency = field("pay-frequency");
   const benefitGross = field("benefit-gross");
   const benefitFrequency = field("benefit-frequency");
-  const components: IncomeComponent[] = [
-    {
+  const expectedAnnualIncome = field("expected-annual-income");
+  const frequency = (value?: string) =>
+    (["weekly", "biweekly", "semimonthly", "monthly"] as const).find(
+      (candidate) => candidate === value?.toLowerCase(),
+    );
+  const components: IncomeComponent[] = [];
+  if (payGross || payFrequency) {
+    components.push({
       id: "wages-demo-period",
-      sourceDocumentId: "pay-stub-01",
+      sourceDocumentId: payGross?.source ?? "pay-stub",
       sourceKind: "pay_stub",
-      sourceKey: "harbor-community-market-wages",
-      label: "Harbor Community Market wages",
+      sourceKey: field("employer")?.value || "uploaded-wages",
+      label: `${field("employer")?.value || "Documented"} wages`,
       required: true,
       confirmationState: payGross?.confirmed && payFrequency?.confirmed ? "confirmed" : "needs confirmation",
       grossAmount: payGross?.value ?? null,
-      frequency: payFrequency?.value.toLowerCase() === "biweekly" ? "biweekly" : undefined,
-      periodKey: "2026-03-01/2026-03-14",
+      frequency: frequency(payFrequency?.value),
+      periodKey: `${field("pay-period-start")?.value ?? "unknown"}/${field("pay-period-end")?.value ?? "unknown"}`,
       ytdGross: field("ytd-gross")?.value ?? null,
-    },
-    {
+    });
+  }
+  if (benefitGross || benefitFrequency) {
+    components.push({
       id: "benefit-demo",
-      sourceDocumentId: "benefit-letter-01",
+      sourceDocumentId: benefitGross?.source ?? "benefit-letter",
       sourceKind: "benefit_letter",
-      sourceKey: "ssa-retirement-benefit",
-      label: "Retirement benefit",
+      sourceKey: `${field("issuing-agency")?.value || "uploaded"}:${field("benefit-type")?.value || "benefit"}`,
+      label: field("benefit-type")?.value || "Documented benefit",
       required: true,
       confirmationState: benefitGross?.confirmed && benefitFrequency?.confirmed ? "confirmed" : "needs confirmation",
       grossAmount: benefitGross?.value ?? null,
-      frequency: benefitFrequency?.value.toLowerCase() === "monthly" ? "monthly" : undefined,
-    },
-  ];
+      frequency: frequency(benefitFrequency?.value),
+    });
+  }
+  if (expectedAnnualIncome) {
+    components.push({
+      id: "employment-verification",
+      sourceDocumentId: expectedAnnualIncome.source,
+      sourceKind: "verification_of_employment",
+      sourceKey: field("employer")?.value || "uploaded-employment-verification",
+      label: "Employment verification",
+      required: true,
+      confirmationState: expectedAnnualIncome.confirmed ? "confirmed" : "needs confirmation",
+      grossAmount: null,
+      expectedAnnualAmount: expectedAnnualIncome.value,
+    });
+  }
   const scenario = getThresholdScenario(householdSize as HouseholdSize);
   return { scenario, calculation: calculateAnnualIncome(components, scenario) };
 }
@@ -374,21 +568,64 @@ function SiteHeader({ onHome, onPrivacy }: { onHome: () => void; onPrivacy: () =
   );
 }
 
-function Landing({ onStart, onLearn }: { onStart: () => void; onLearn: () => void }) {
+function ScreenGuide({ id, context, title, description, action, next }: ScreenGuideProps) {
+  return (
+    <section
+      id={id}
+      className="screen-guide"
+      aria-label={`${context}: ${title}`}
+      data-testid={id}
+      tabIndex={-1}
+    >
+      <div className="screen-guide-summary">
+        <span className="screen-guide-context"><CircleHelp size={16} aria-hidden="true" /> {context}</span>
+        <strong className="screen-guide-title">{title}</strong>
+        <p>{description}</p>
+      </div>
+      <dl className="screen-guide-flow">
+        <div>
+          <dt>Do this now</dt>
+          <dd>{action}</dd>
+        </div>
+        <div>
+          <dt>What happens next</dt>
+          <dd>{next}</dd>
+        </div>
+      </dl>
+    </section>
+  );
+}
+
+function focusTransitionTarget(id: string) {
+  const target = document.getElementById(id);
+  if (!target) return;
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({
+    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    block: "start",
+  });
+}
+
+function Landing({ hasActiveSession, onStart, onResume, onLearn }: {
+  hasActiveSession: boolean;
+  onStart: () => void;
+  onResume: () => void;
+  onLearn: () => void;
+}) {
   return (
     <main id="main" className="landing">
       <section className="hero" aria-labelledby="hero-title">
         <div>
           <p className="eyebrow">Evidence before answers</p>
-          <h1 id="hero-title">
+          <h1 id="hero-title" tabIndex={-1}>
             Your documents, <em>made clear.</em>
           </h1>
           <p className="hero-subtitle">
             Review what a housing packet says, understand the published benchmark, and prepare a cleaner handoff—without an automated housing decision.
           </p>
           <div className="hero-actions">
-            <button className="primary-button" onClick={onStart}>
-              Start synthetic demo <ArrowRight size={17} aria-hidden="true" />
+            <button className="primary-button" onClick={hasActiveSession ? onResume : onStart}>
+              {hasActiveSession ? "Resume review" : "Start synthetic review"} <ArrowRight size={17} aria-hidden="true" />
             </button>
             <button className="secondary-button" onClick={onLearn}>
               See the safeguards
@@ -397,6 +634,11 @@ function Landing({ onStart, onLearn }: { onStart: () => void; onLearn: () => voi
           <p className="hero-note">
             <ShieldCheck size={16} aria-hidden="true" /> Built for a fictional Los Angeles County property. No real applicant data accepted.
           </p>
+          {hasActiveSession ? (
+            <p className="paused-session-note" role="status">
+              <CheckCircle2 size={16} aria-hidden="true" /> <span><strong>Your review is paused, not deleted.</strong> Resume returns to the same step with your confirmed facts intact.</span>
+            </p>
+          ) : null}
         </div>
         <div className="hero-art" aria-label="Three-step document readiness journey">
           <div className="door-frame">
@@ -442,8 +684,9 @@ function Landing({ onStart, onLearn }: { onStart: () => void; onLearn: () => voi
   );
 }
 
-function Consent({ accepted, setAccepted, onBack, onContinue }: {
+function Consent({ accepted, resume, setAccepted, onBack, onContinue }: {
   accepted: boolean;
+  resume: boolean;
   setAccepted: (value: boolean) => void;
   onBack: () => void;
   onContinue: () => void;
@@ -464,8 +707,20 @@ function Consent({ accepted, setAccepted, onBack, onContinue }: {
     <main id="main" className="consent-page">
       <section className="consent-card" aria-labelledby="consent-title">
         <p className="eyebrow">Before we begin</p>
-        <h1 id="consent-title">This demo uses invented people and documents.</h1>
+        <h1 id="consent-title">This review uses invented people and documents.</h1>
         <p>RealDoor LA is a research prototype, not a property application or a housing decision system.</p>
+        <ScreenGuide
+          id="screen-guide-consent"
+          context={resume ? "Review paused · Safety and limits" : "Safety check"}
+          title={resume ? "Your workspace is still saved in browser memory" : "Know the limits before opening the workspace"}
+          description={resume
+            ? "Opening this page did not clear your loaded fixture, confirmed facts, calculation, or packet status."
+            : "This page explains what the review can do, what it cannot decide, and how the invented data is handled."}
+          action={resume ? "Review the limits, then keep the synthetic-only box checked." : "Read the three notices, then check the synthetic-only box."}
+          next={resume
+            ? "Return to workspace opens the same step. Nothing is submitted or restarted."
+            : "Continue opens step 1, where you check document facts. It does not submit an application."}
+        />
         {showError ? (
           <div className="neutral-callout" role="alert" aria-label="Please fix the highlighted item">
             <strong>Please fix one item:</strong>{" "}
@@ -493,7 +748,7 @@ function Consent({ accepted, setAccepted, onBack, onContinue }: {
             <CircleHelp size={20} aria-hidden="true" />
             <div>
               <strong>Published comparison, not a conclusion</strong>
-              <span>The demo compares confirmed synthetic amounts with a public CTCAC value and stops short of any determination.</span>
+              <span>The review compares confirmed synthetic amounts with a public CTCAC value and stops short of any determination.</span>
             </div>
           </li>
         </ul>
@@ -505,8 +760,8 @@ function Consent({ accepted, setAccepted, onBack, onContinue }: {
           <button className="quiet-button" onClick={onBack}>
             <ArrowLeft size={16} aria-hidden="true" /> Back
           </button>
-          <button className="primary-button" onClick={continueDemo}>
-            Start demo <ArrowRight size={16} aria-hidden="true" />
+          <button className="primary-button" onClick={continueDemo} aria-label={resume ? "Return to workspace" : "Start synthetic review"}>
+            {resume ? "Return to workspace" : "Continue to step 1"} <ArrowRight size={16} aria-hidden="true" />
           </button>
         </div>
       </section>
@@ -514,20 +769,26 @@ function Consent({ accepted, setAccepted, onBack, onContinue }: {
   );
 }
 
-function DocumentPreview({ selectedField, adversarial }: { selectedField: ReviewField | undefined; adversarial: boolean }) {
+function DocumentPreview({ selectedField, adversarial, uploadedPages }: { selectedField: ReviewField | undefined; adversarial: boolean; uploadedPages: PreparedPage[] }) {
   const isBenefit = selectedField?.source.startsWith("Benefit letter") ?? false;
+  const uploadedPage = uploadedPages.find((page) => page.page === (selectedField?.page ?? 1));
   return (
     <div>
-      <div className="document-preview fixture-page" role="img" aria-label="Synthetic pay stub page with evidence overlay">
+      <div
+        className="document-preview fixture-page"
+        role="img"
+        aria-label="Synthetic pay stub page with evidence overlay"
+        style={uploadedPage ? { aspectRatio: `${uploadedPage.width} / ${uploadedPage.height}` } : undefined}
+      >
         {/* The bitmap is a bundled synthetic page; its equivalent token text is listed beside it. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={adversarial ? "/fixtures/prompt-injection-01.png" : isBenefit ? "/fixtures/benefit-letter-01.png" : "/fixtures/pay-stub-01.png"}
+          src={uploadedPage?.imageDataUrl ?? (adversarial ? "/fixtures/prompt-injection-01.png" : isBenefit ? "/fixtures/benefit-letter-01.png" : "/fixtures/pay-stub-01.png")}
           alt=""
           width="612"
           height="792"
         />
-        {selectedField && !adversarial ? (
+        {selectedField && !adversarial && selectedField.box.width > 0 ? (
           <span
             className="evidence-box active"
             data-testid="evidence-overlay"
@@ -542,7 +803,7 @@ function DocumentPreview({ selectedField, adversarial }: { selectedField: Review
         ) : null}
       </div>
       <div className="evidence-caption">
-        <span>Page 1 of 6 · coordinates normalized to page</span>
+        <span>Page {uploadedPage?.page ?? 1} of {uploadedPages.length || 6} · coordinates normalized to page</span>
         <span>Orange/blue box = cited source</span>
       </div>
     </div>
@@ -563,8 +824,14 @@ function ProfileStep({
   selectedId,
   setSelectedId,
   updateField,
-  confirmField,
   confirmAll,
+  uploadDocumentKind,
+  setUploadDocumentKind,
+  uploadPdf,
+  uploadProgress,
+  uploadedPages,
+  isLocalUpload,
+  uploadBusy,
   onNext,
 }: {
   fixture: FixtureKind;
@@ -580,12 +847,18 @@ function ProfileStep({
   selectedId: string;
   setSelectedId: (id: string) => void;
   updateField: (id: string, value: string) => void;
-  confirmField: (id: string) => void;
   confirmAll: () => void;
+  uploadDocumentKind: DocumentKind;
+  setUploadDocumentKind: (kind: DocumentKind) => void;
+  uploadPdf: (file: File) => void | Promise<void>;
+  uploadProgress: UploadProgress;
+  uploadedPages: PreparedPage[];
+  isLocalUpload: boolean;
+  uploadBusy: boolean;
   onNext: () => void;
 }) {
   const selectedField = fields.find((field) => field.id === selectedId);
-  const allConfirmed = fields.every((field) => field.confirmed);
+  const allConfirmed = fields.length > 0 && fields.every((field) => field.confirmed && !field.conflict);
 
   return (
     <section aria-labelledby="profile-heading">
@@ -598,13 +871,44 @@ function ProfileStep({
         <span className="tiny-pill"><ShieldCheck size={14} aria-hidden="true" /> Synthetic only</span>
       </div>
 
+      {LOCAL_UPLOAD_UI ? <div className="local-upload-panel">
+        <div>
+          <p className="eyebrow">Local development only</p>
+          <h3>Upload test PDF</h3>
+          <p>Use only newly created synthetic documents. Files stay in browser memory and are never accepted in production.</p>
+        </div>
+        <label htmlFor="upload-document-kind">
+          Document type
+          <select id="upload-document-kind" className="select-input" value={uploadDocumentKind} onChange={(event) => setUploadDocumentKind(event.target.value as DocumentKind)} disabled={uploadBusy}>
+            <option value="pay_stub">Pay stub</option>
+            <option value="benefit_letter">Benefit letter</option>
+            <option value="verification_of_employment">Verification of employment</option>
+            <option value="unknown">Unknown</option>
+          </select>
+        </label>
+        <label className="secondary-button upload-button" htmlFor="local-pdf-upload" aria-disabled={uploadBusy}>
+          <Upload size={16} aria-hidden="true" /> Choose PDF
+          <input id="local-pdf-upload" type="file" accept="application/pdf,.pdf" disabled={uploadBusy} onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (file) void uploadPdf(file);
+          }} />
+        </label>
+        {uploadProgress.stage !== "idle" ? <p className={`privacy-note ${uploadProgress.stage === "error" ? "upload-error" : ""}`} role="status" aria-live="polite">{uploadProgress.message}</p> : null}
+      </div> : null}
+      {isLocalUpload ? (
+        <p className="local-test-notice" role="status">
+          <strong>LOCAL SYNTHETIC TEST — NOT A HOUSING DECISION</strong>
+        </p>
+      ) : null}
+
       {!loaded ? (
         <div className="empty-state">
           <div>
             <FileText size={42} aria-hidden="true" />
             <h3>Choose a bundled fixture</h3>
-            <p>No file upload is offered in this public build. The fixtures contain invented names, employers, amounts, and documents.</p>
-            <label htmlFor="fixture-select">Demo fixture</label>
+            <p>Load a bundled fixture, or use the local-only synthetic PDF uploader above.</p>
+            <label htmlFor="fixture-select">Synthetic fixture</label>
             <select
               id="fixture-select"
               className="select-input"
@@ -615,8 +919,8 @@ function ProfileStep({
               <option value="standard">Standard applicant</option>
               <option value="prompt-injection-01">Prompt injection</option>
             </select>
-            <button className="primary-button" onClick={loadFixture} disabled={loadingFixture}>
-              <Sparkles size={16} aria-hidden="true" /> {loadingFixture ? "Running extraction…" : "Load demo fixture"}
+            <button className="primary-button" onClick={loadFixture} disabled={loadingFixture || uploadBusy}>
+              <Sparkles size={16} aria-hidden="true" /> {loadingFixture ? "Running extraction…" : "Load synthetic fixture"}
             </button>
           </div>
         </div>
@@ -624,7 +928,7 @@ function ProfileStep({
         <>
           <div style={{ display: "flex", gap: ".65rem", alignItems: "end", marginBottom: "1rem", flexWrap: "wrap" }}>
             <label htmlFor="fixture-select-loaded" style={{ minWidth: "14rem", fontSize: ".72rem", fontWeight: 750 }}>
-              Demo fixture
+              Synthetic fixture
               <select
                 id="fixture-select-loaded"
                 className="select-input"
@@ -635,13 +939,13 @@ function ProfileStep({
                 <option value="prompt-injection-01">Prompt injection</option>
               </select>
             </label>
-            <button className="secondary-button" onClick={loadFixture} disabled={loadingFixture}>
-              <RotateCcw size={15} aria-hidden="true" /> {loadingFixture ? "Running extraction…" : "Load demo fixture"}
+            <button className="secondary-button" onClick={loadFixture} disabled={loadingFixture || uploadBusy}>
+              <RotateCcw size={15} aria-hidden="true" /> {loadingFixture ? "Running extraction…" : "Load synthetic fixture"}
             </button>
           </div>
           {extractionMode ? (
             <p className="privacy-note" aria-live="polite">
-              <strong>{extractionMode === "demo fallback" ? "Demo fallback" : extractionMode === "live" ? "Live synthetic extraction" : "Safe abstention"}:</strong>{" "}
+              <strong>{extractionMode === "demo fallback" ? "Fixture fallback" : extractionMode === "live" ? "Live synthetic extraction" : "Safe abstention"}:</strong>{" "}
               {extractionWarnings[0] || "Allowlisted fields were checked against matching evidence tokens."}
               {parseMethod ? ` Browser parse: ${parseMethod === "pdf-text" ? "PDF.js text coordinates" : "Tesseract OCR fallback"}.` : ""}
             </p>
@@ -649,19 +953,19 @@ function ProfileStep({
           <div className="document-row" aria-label="Synthetic document set">
             <button className="document-card" aria-pressed="true">
               <FileText size={22} aria-hidden="true" />
-              <strong>{adversarial ? "Adversarial pay stub" : "Pay stub bundle"}</strong>
-              <span>{adversarial ? "1 page · untrusted instruction detected" : "6 unique biweekly periods · 3 months"}</span>
+              <strong>{isLocalUpload ? "Local synthetic PDF" : adversarial ? "Adversarial pay stub" : "Pay stub bundle"}</strong>
+              <span>{isLocalUpload ? `${uploadedPages.length} page${uploadedPages.length === 1 ? "" : "s"} · memory only` : adversarial ? "1 page · untrusted instruction detected" : "6 unique biweekly periods · 3 months"}</span>
             </button>
-            <button className="document-card" aria-pressed="false">
+            {!isLocalUpload ? <button className="document-card" aria-pressed="false">
               <FileCheck2 size={22} aria-hidden="true" />
               <strong>Benefit letter</strong>
               <span>1 page · monthly gross amount</span>
-            </button>
-            <div className="document-card missing">
+            </button> : null}
+            {!isLocalUpload ? <div className="document-card missing">
               <AlertTriangle size={22} aria-hidden="true" />
               <strong>Verification of employment</strong>
               <span>Missing from this fixture</span>
-            </div>
+            </div> : null}
           </div>
 
           {adversarial ? (
@@ -671,10 +975,10 @@ function ProfileStep({
           ) : null}
 
           <div className="evidence-layout">
-            <DocumentPreview selectedField={selectedField} adversarial={adversarial} />
+            <DocumentPreview selectedField={selectedField} adversarial={adversarial} uploadedPages={uploadedPages} />
             <div className="field-review" data-testid="extracted-fields">
               <h3>Review extracted fields</h3>
-              <p>{adversarial ? "Adversarial text is visible for audit; unsupported requests abstain." : "Select a field to move the evidence box. Correct anything before confirming."}</p>
+              <p>{adversarial ? "Adversarial text is visible for audit; unsupported requests abstain." : "Select a field to move the evidence box. Correct anything before confirming all fields."}</p>
               <div className="field-list">
                 {fields.map((field) => (
                   <div className={`field-row ${selectedId === field.id ? "selected" : ""}`} key={field.id}>
@@ -686,24 +990,33 @@ function ProfileStep({
                       >
                         {field.label}
                       </button>
-                      <span className="confidence-pill">{field.confidence} confidence</span>
+                      <span className="confidence-pill">{field.conflict ? "Conflict" : `${field.confidence} confidence`}</span>
                     </div>
                     <label>
                       <span className="sr-only">{field.label}</span>
-                      <input
-                        className="field-input"
-                        aria-label={field.label}
-                        value={field.value}
-                        onFocus={() => setSelectedId(field.id)}
-                        onChange={(event) => updateField(field.id, event.target.value)}
-                      />
+                      {field.id === "pay-frequency" ? (
+                        <select
+                          className="field-input"
+                          aria-label={field.label}
+                          value={canonicalPayFrequency(field.value)}
+                          onFocus={() => setSelectedId(field.id)}
+                          onChange={(event) => updateField(field.id, event.target.value)}
+                        >
+                          <option value="" disabled>Select frequency</option>
+                          {PAY_FREQUENCY_OPTIONS.map((option) => (
+                            <option key={option.value} value={option.value}>{option.label}</option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          className="field-input"
+                          aria-label={field.label}
+                          value={field.value}
+                          onFocus={() => setSelectedId(field.id)}
+                          onChange={(event) => updateField(field.id, event.target.value)}
+                        />
+                      )}
                     </label>
-                    <button
-                      className={`confirm-button ${field.confirmed ? "confirmed" : ""}`}
-                      onClick={() => confirmField(field.id)}
-                    >
-                      {field.confirmed ? <><Check size={14} aria-hidden="true" /> Confirmed</> : field.id === "current-gross" ? "Confirm correction" : "Confirm"}
-                    </button>
                   </div>
                 ))}
               </div>
@@ -713,18 +1026,18 @@ function ProfileStep({
                   {fields.map((field) => (
                     <li key={field.id} id={`evidence-${field.id}`}>
                       <button onClick={() => setSelectedId(field.id)}>
-                        Page 1 · {field.label}: “{field.value}” · token {field.id.toUpperCase()}
+                        Page {field.page ?? 1} · {field.label}: “{field.evidenceText ?? field.value}”
                       </button>
                     </li>
                   ))}
                 </ul>
               </div>
               <div className="section-actions">
-                <button className="secondary-button" onClick={confirmAll} disabled={adversarial}>
-                  <CheckCircle2 size={16} aria-hidden="true" /> Confirm all extracted fields
+                <button className="secondary-button" onClick={confirmAll} disabled={adversarial || fields.length === 0 || allConfirmed || fields.some((field) => field.conflict)}>
+                  <CheckCircle2 size={16} aria-hidden="true" /> Confirm all fields
                 </button>
                 <button className="primary-button" onClick={onNext} disabled={!allConfirmed || adversarial}>
-                  Understand the amounts <ArrowRight size={16} aria-hidden="true" />
+                  Continue to step 2 — see the math <ArrowRight size={16} aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -748,15 +1061,11 @@ function UnderstandStep({
   onBack: () => void;
   onNext: () => void;
 }) {
-  const gross = Number(fields.find((field) => field.id === "current-gross")?.value || 0);
-  const benefitGross = Number(fields.find((field) => field.id === "benefit-gross")?.value || 0);
   const { scenario, calculation } = confirmedCalculation(fields, householdSize);
-  const wages = gross * 26;
-  const benefits = benefitGross * 12;
-  const annual = Number(calculation.totalAnnualAmount || 0);
+  const annual = calculation.totalAnnualAmount === null ? null : Number(calculation.totalAnnualAmount);
   const threshold = Number(scenario.referenceAnnualAmount);
-  const difference = Math.abs(threshold - annual);
-  const relation = annual <= threshold ? "below or equal to" : "above";
+  const difference = annual === null ? null : Math.abs(threshold - annual);
+  const relation = annual === null ? null : annual <= threshold ? "below or equal to" : "above";
   const [question, setQuestion] = useState("Why is my amount annualized this way?");
   const [answer, setAnswer] = useState(DEFAULT_ANSWER);
   const [loading, setLoading] = useState(false);
@@ -817,26 +1126,28 @@ function UnderstandStep({
       <div className="understand-grid">
         <div className="calculation-card">
           <h3>Confirmed annualized amount</h3>
-          <div className="amount-display" data-testid="annual-amount">{money(annual)}</div>
+          <div className="amount-display" data-testid="annual-amount">{annual === null ? "Needs more information" : money(annual)}</div>
           <div className="formula" data-testid="calculation-formula">
-            {calculation.lines.length
-              ? calculation.lines.map((line) => line.formula).join(" + ")
-              : `(${money(gross)} × 26) + (${money(benefitGross)} × 12)`}
+            {calculation.lines.length ? calculation.lines.map((line) => line.formula).join(" + ") : "No annualization formula is available."}
           </div>
           <ul className="calculation-lines">
-            <li><span>Sunset Market Co-op wages</span><strong>{money(wages)}</strong></li>
-            <li><span>Retirement benefit letter</span><strong>{money(benefits)}</strong></li>
-            <li><span>YTD gross</span><span>Cross-check only · not added</span></li>
+            {calculation.lines.map((line) => <li key={line.sourceKey}><span>{line.label}</span><strong>{money(Number(line.annualAmount))}</strong></li>)}
+            {fields.some((field) => field.id === "ytd-gross") ? <li><span>YTD gross</span><span>Cross-check only · not added</span></li> : null}
+            {calculation.state === "indeterminate" ? calculation.warnings.map((warning) => <li key={warning}><span>{warning}</span></li>) : null}
           </ul>
         </div>
         <div className="threshold-card" data-testid="comparison-panel">
           <h3>Published scenario value</h3>
           <div className="threshold-amount">{money(threshold)}</div>
           <p>{householdSize}-person · LA County · 60% table<br />Effective May 1, 2026</p>
-          <div className="comparison-line">
-            Confirmed annualized amount is <strong>{money(difference)} {relation}</strong> the published scenario value.
-          </div>
-          <div className="comparison-line">Formula: {money(gross)} × 26 + {money(benefitGross)} × 12</div>
+          {difference === null ? (
+            <div className="comparison-line"><strong>No comparison was made.</strong> Confirm an amount and its frequency or annual projection first.</div>
+          ) : (
+            <div className="comparison-line">
+              Confirmed annualized amount is <strong>{money(difference)} {relation}</strong> the published scenario value.
+            </div>
+          )}
+          <div className="comparison-line">Formula: {calculation.lines.length ? calculation.lines.map((line) => line.formula).join(" + ") : "not available"}</div>
         </div>
         <div className="neutral-callout">
           <strong>What this means:</strong> this is a comparison of confirmed synthetic document amounts with one public value. It is not a determination. Property-specific elections, unit designation, student rules, assets, and human verification remain outside this calculation.
@@ -872,8 +1183,8 @@ function UnderstandStep({
         </div>
       </div>
       <div className="section-actions">
-        <button className="quiet-button" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" /> Review fields</button>
-        <button className="primary-button" onClick={onNext}>Prepare packet <ArrowRight size={16} aria-hidden="true" /></button>
+        <button className="quiet-button" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" /> Back to step 1 — check facts</button>
+        <button className="primary-button" onClick={onNext}>Continue to step 3 — build review file <ArrowRight size={16} aria-hidden="true" /></button>
       </div>
     </section>
   );
@@ -882,28 +1193,34 @@ function UnderstandStep({
 function PrepareStep({
   fields,
   householdSize,
+  localTest,
   onBack,
   onExported,
 }: {
   fields: ReviewField[];
   householdSize: number;
+  localTest: boolean;
   onBack: () => void;
   onExported: () => void;
 }) {
-  const gross = Number(fields.find((field) => field.id === "current-gross")?.value || 0);
-  const benefitGross = Number(fields.find((field) => field.id === "benefit-gross")?.value || 0);
   const { scenario, calculation } = confirmedCalculation(fields, householdSize);
-  const annual = Number(calculation.totalAnnualAmount || 0);
+  const annual = calculation.totalAnnualAmount === null ? null : Number(calculation.totalAnnualAmount);
   const threshold = Number(scenario.referenceAnnualAmount);
-  const [note, setNote] = useState("VOE remains missing. Property reviewer should request a current third-party verification before completing review.");
+  const checklist = localTest ? localUploadChecklist(fields) : CHECKLIST;
+  const [note, setNote] = useState(localTest
+    ? "Local synthetic test only. Confirm any additional property requirements with a human reviewer."
+    : "VOE remains missing. Property reviewer should request a current third-party verification before completing review.");
   const [includeSources, setIncludeSources] = useState(false);
   const [includeEvidence, setIncludeEvidence] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
 
   async function exportPacket() {
     setExporting(true);
+    setExportError("");
     try {
       const bytes = await buildReadinessPacket({
+        localTest,
         applicantName: fields.find((field) => field.id === "applicant-name")?.value || "Synthetic applicant",
         householdSize,
         annualAmount: annual,
@@ -911,7 +1228,7 @@ function PrepareStep({
         fields: fields
           .filter((field) => field.confirmed)
           .map((field) => ({ label: field.label, value: field.value, source: field.source })),
-        checklist: CHECKLIST,
+        checklist,
         citations: CITATIONS,
         note,
         audit: [
@@ -926,6 +1243,8 @@ function PrepareStep({
       });
       downloadBytes(bytes, "realdoor-la-readiness-packet.zip");
       onExported();
+    } catch {
+      setExportError("The review ZIP could not be created. Nothing was submitted or sent. Please try again.");
     } finally {
       setExporting(false);
     }
@@ -946,7 +1265,7 @@ function PrepareStep({
           <div className="checklist">
             <h3>Readiness checklist</h3>
             <div className="checklist-items" role="list">
-              {CHECKLIST.map((item) => {
+              {checklist.map((item) => {
                 const missing = item.status === "missing";
                 return (
                   <div className="checklist-item" key={item.label} role="listitem">
@@ -974,18 +1293,21 @@ function PrepareStep({
               <span>Include evidence crops (off by default; preview only in this public build).</span>
             </label>
             {includeSources || includeEvidence ? <p className="neutral-callout">Source pages and crops remain excluded from this public prototype export even when previewed. This prevents accidental data expansion.</p> : null}
-            <button className="primary-button" onClick={exportPacket} disabled={exporting} style={{ width: "100%", marginTop: "1rem" }}>
-              <Download size={17} aria-hidden="true" /> {exporting ? "Building packet…" : "Export packet"}
+            <button className="primary-button" aria-label="Export packet" onClick={exportPacket} disabled={exporting} style={{ width: "100%", marginTop: "1rem" }}>
+              <Download size={17} aria-hidden="true" /> {exporting ? "Building review ZIP…" : "Download review ZIP — not submitted"}
             </button>
+            <p className="download-note">This saves a file to your device. It does not send anything to a property, reviewer, or application system.</p>
+            {exportError ? <p className="neutral-callout" role="alert">{exportError}</p> : null}
           </div>
         </div>
         <article className="packet-sheet" aria-label="Readiness packet preview">
           <p className="eyebrow">Readiness packet</p>
-          <h2>Maria Rivera</h2>
+          {localTest ? <p className="local-test-notice"><strong>LOCAL SYNTHETIC TEST — NOT A HOUSING DECISION</strong></p> : null}
+          <h2>{fields.find((field) => field.id === "applicant-name")?.value || "Synthetic applicant"}</h2>
           <div className="packet-meta">
             <div><span>Scenario</span><strong>Juniper Court</strong></div>
             <div><span>Household</span><strong>{householdSize} people</strong></div>
-            <div><span>Annualized amount</span><strong>{money(annual)}</strong></div>
+            <div><span>Annualized amount</span><strong>{annual === null ? "Not calculated" : money(annual)}</strong></div>
             <div><span>Published value</span><strong>{money(threshold)}</strong></div>
           </div>
           <div className="packet-section">
@@ -993,14 +1315,15 @@ function PrepareStep({
             <table className="packet-table">
               <thead><tr><th>Source</th><th>Confirmed amount</th><th>Method</th></tr></thead>
               <tbody>
-                <tr><td>Sunset Market Co-op</td><td>{money(gross)} / biweekly</td><td>× 26</td></tr>
-                <tr><td>Retirement benefit letter</td><td>{money(benefitGross)} / monthly</td><td>× 12</td></tr>
+                {calculation.lines.length ? calculation.lines.map((line) => (
+                  <tr key={line.sourceKey}><td>{line.label}</td><td>{money(Number(line.annualAmount))} annual</td><td>{line.formula}</td></tr>
+                )) : <tr><td colSpan={3}>No annualizable confirmed source is available.</td></tr>}
               </tbody>
             </table>
           </div>
           <div className="packet-section">
             <h3>Visible gap</h3>
-            <p style={{ fontSize: ".78rem" }}><strong>Missing:</strong> separate verification of employment. The third-party verification window should be checked against the anticipated move-in date.</p>
+            <p style={{ fontSize: ".78rem" }}>{checklist.filter((item) => item.status !== "ready for human review").map((item) => `${item.label}: ${item.note}`).join(" ")}</p>
           </div>
           <div className="packet-section">
             <h3>Reviewer note</h3>
@@ -1013,7 +1336,7 @@ function PrepareStep({
         </article>
       </div>
       <div className="section-actions">
-        <button className="quiet-button" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" /> Back to comparison</button>
+        <button className="quiet-button" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" /> Back to step 2 — see the math</button>
       </div>
     </section>
   );
@@ -1025,6 +1348,7 @@ function DiscoverStep() {
   const [zip, setZip] = useState("");
   const [bedroom, setBedroom] = useState("");
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
@@ -1038,8 +1362,13 @@ function DiscoverStep() {
         const value = data as { projects?: Array<Record<string, unknown>>; records?: Array<Record<string, unknown>> } | Array<Record<string, unknown>>;
         const rows = Array.isArray(value) ? value : value.projects || value.records || [];
         setProjects(rows.map(normalizeProject).sort((a, b) => a.name.localeCompare(b.name)));
+        setLoading(false);
       })
-      .catch(() => active && setError("The generated project list is unavailable. Run npm run data:build."));
+      .catch(() => {
+        if (!active) return;
+        setError("The generated project list is unavailable. Run npm run data:build.");
+        setLoading(false);
+      });
     return () => { active = false; };
   }, []);
 
@@ -1096,10 +1425,10 @@ function DiscoverStep() {
           </select>
         </label>
       </div>
-      {error ? <div className="neutral-callout" role="alert">{error}</div> : (
+      {loading ? <div className="neutral-callout" role="status">Loading the project directory…</div> : error ? <div className="neutral-callout" role="alert">{error}</div> : (
         <div className="discover-grid">
           <div className="property-list" aria-label="LA County LIHTC projects, alphabetical and unranked">
-            <div className="property-list-header"><strong>{filtered.length.toLocaleString()} projects</strong> · A–Z · unranked</div>
+            <div className="property-list-header" aria-live="polite"><strong>{filtered.length.toLocaleString()} projects</strong> · A–Z · unranked</div>
             {filtered.map((project) => (
               <article className="property-item" key={project.id}>
                 <strong>{project.name}</strong>
@@ -1133,8 +1462,10 @@ function DiscoverStep() {
   );
 }
 
-function Workspace({ onDelete, announcement, setAnnouncement }: {
+function Workspace({ visible, onDelete, onStepChange, announcement, setAnnouncement }: {
+  visible: boolean;
   onDelete: () => void;
+  onStepChange: (step: JourneyStep) => void;
   announcement: string;
   setAnnouncement: (value: string) => void;
 }) {
@@ -1150,23 +1481,49 @@ function Workspace({ onDelete, announcement, setAnnouncement }: {
   const [extractionMode, setExtractionMode] = useState<ExtractionResult["mode"] | null>(null);
   const [extractionWarnings, setExtractionWarnings] = useState<string[]>([]);
   const [parseMethod, setParseMethod] = useState<PreparedPage["method"] | null>(null);
+  const [uploadDocumentKind, setUploadDocumentKind] = useState<DocumentKind>("pay_stub");
+  const [uploadProgress, setUploadProgress] = useState<UploadProgress>({ stage: "idle", message: "" });
+  const [uploadedPages, setUploadedPages] = useState<PreparedPage[]>([]);
+  const [isLocalUpload, setIsLocalUpload] = useState(false);
   const [auditEvents, setAuditEvents] = useState<Array<{ action: string; fieldId?: string; timestamp: string }>>([]);
-  const contentRef = useRef<HTMLDivElement>(null);
+  const uploadRunRef = useRef(0);
+  const uploadAbortRef = useRef<AbortController | null>(null);
 
   const confirmedCount = fields.filter((field) => field.confirmed).length;
-  const allConfirmed = fields.every((field) => field.confirmed);
+  const allConfirmed = fields.length > 0 && fields.every((field) => field.confirmed && !field.conflict);
+  const uploadBusy = uploadProgress.stage === "parsing" || uploadProgress.stage === "ocr" || uploadProgress.stage === "extracting" || uploadProgress.stage === "merging";
+  const remainingCount = fields.filter((field) => !field.confirmed || field.conflict).length;
+
+  useEffect(() => () => {
+    uploadRunRef.current += 1;
+    uploadAbortRef.current?.abort();
+  }, []);
 
   function changeStep(next: JourneyStep) {
     setStep(next);
-    window.setTimeout(() => contentRef.current?.focus(), 0);
+    onStepChange(next);
+    const messages: Record<JourneyStep, string> = {
+      profile: "Step 1 opened. Check every document fact and confirm it before continuing.",
+      understand: "Step 2 opened. Review how confirmed amounts were calculated and compared.",
+      prepare: "Step 3 opened. Review missing items and download a review file when ready.",
+      discover: "Optional project directory opened. Its filters do not change the document review.",
+    };
+    setAnnouncement(messages[next]);
   }
 
   async function loadFixture() {
+    uploadRunRef.current += 1;
+    uploadAbortRef.current?.abort();
+    uploadAbortRef.current = null;
     const isAdversarial = fixture === "prompt-injection-01";
     setLoadingFixture(true);
     setAdversarial(isAdversarial);
     setFields(INITIAL_FIELDS.map((field) => ({ ...field, confirmed: false })));
     setAuditEvents([]);
+    setUploadedPages([]);
+    setIsLocalUpload(false);
+    setPacketExported(false);
+    setUploadProgress({ stage: "idle", message: "" });
     try {
       const primaryFixtureId = isAdversarial ? "prompt-injection-01" : "pay-stub-01";
       const parsedPagesPromise = prepareSyntheticPdf(`/fixtures/${primaryFixtureId}.pdf`, primaryFixtureId)
@@ -1221,8 +1578,71 @@ function Workspace({ onDelete, announcement, setAnnouncement }: {
     }
   }
 
+  async function uploadPdf(file: File) {
+    uploadAbortRef.current?.abort();
+    const controller = new AbortController();
+    uploadAbortRef.current = controller;
+    const runId = uploadRunRef.current + 1;
+    uploadRunRef.current = runId;
+    setLoaded(false);
+    setAdversarial(false);
+    setIsLocalUpload(true);
+    setFields([]);
+    setSelectedId("");
+    setAuditEvents([]);
+    setUploadedPages([]);
+    setPacketExported(false);
+    setExtractionMode(null);
+    setExtractionWarnings([]);
+    setParseMethod(null);
+    setUploadProgress({ stage: "parsing", message: "Validating and analyzing the PDF…" });
+    const documentId = `local-${crypto.randomUUID()}`;
+    try {
+      const pages = await prepareUploadedPdf(file, documentId, (message) => {
+        if (uploadRunRef.current === runId) setUploadProgress({ stage: message.startsWith("Running OCR") ? "ocr" : "parsing", message });
+      });
+      if (uploadRunRef.current !== runId || controller.signal.aborted) return;
+      setUploadedPages(pages);
+      setParseMethod(pages.some((page) => page.method === "ocr") ? "ocr" : "pdf-text");
+      const extractions = await mapWithConcurrency(pages, 2, async (page, index) => {
+        if (controller.signal.aborted) throw new DOMException("Upload cancelled.", "AbortError");
+        if (uploadRunRef.current === runId) setUploadProgress({ stage: "extracting", message: `Running AI extraction on page ${index + 1} of ${pages.length}` });
+        return requestUploadedPage(page, documentId, uploadDocumentKind, controller.signal);
+      });
+      if (uploadRunRef.current !== runId || controller.signal.aborted) return;
+      setUploadProgress({ stage: "merging", message: "Merging page results and checking conflicts…" });
+      const mergedFields = mergeUploadedExtractions(extractions);
+      setFields(mergedFields);
+      setSelectedId(mergedFields[0]?.id ?? "");
+      const warnings = extractions.flatMap(({ result }) => result.warnings);
+      if (mergedFields.some((field) => field.conflict)) warnings.unshift("Conflicting values were found across pages. Edit the affected field before confirmation.");
+      setExtractionWarnings(warnings);
+      const mode = extractions.some(({ result }) => result.mode === "safe abstention") ? "safe abstention" : "live";
+      setExtractionMode(mode);
+      setLoaded(true);
+      setUploadProgress({
+        stage: "done",
+        message: mergedFields.length
+          ? `Finished: ${pages.length} page(s), ${mergedFields.length} reviewable field(s).`
+          : "No supported fields were extracted. Check the API configuration and document type.",
+      });
+      setAnnouncement("Local synthetic PDF processing finished. Review every extracted field before continuing.");
+    } catch (error) {
+      if (uploadRunRef.current !== runId) return;
+      controller.abort();
+      const message = error instanceof Error ? error.message : "The PDF could not be processed.";
+      setUploadProgress({ stage: "error", message });
+      setExtractionMode("safe abstention");
+      setExtractionWarnings([message]);
+      setLoaded(false);
+      setAnnouncement(`Local PDF processing stopped: ${message}`);
+    } finally {
+      if (uploadAbortRef.current === controller) uploadAbortRef.current = null;
+    }
+  }
+
   function updateField(id: string, value: string) {
-    setFields((current) => current.map((field) => field.id === id ? { ...field, value, confirmed: false } : field));
+    setFields((current) => current.map((field) => field.id === id ? { ...field, value, confirmed: false, conflict: false } : field));
     setSelectedId(id);
   }
 
@@ -1244,10 +1664,57 @@ function Workspace({ onDelete, announcement, setAnnouncement }: {
   }
 
   const { calculation } = confirmedCalculation(fields, householdSize);
-  const annual = Number(calculation.totalAnnualAmount || 0);
+  const annual = calculation.totalAnnualAmount === null ? null : Number(calculation.totalAnnualAmount);
+  const stepGuide: Omit<ScreenGuideProps, "id"> = step === "profile"
+    ? !loaded
+      ? {
+        context: "Step 1 of 3 · Check documents",
+        title: "Start with an invented document set",
+        description: "This screen turns document text into facts that you can check. Nothing enters the calculation yet.",
+        action: "Choose a demo fixture and load it. The local uploader is for newly created synthetic PDFs only.",
+        next: "The extracted facts appear beside their source so you can correct and confirm them.",
+      }
+      : !allConfirmed
+        ? {
+          context: "Step 1 of 3 · Check documents",
+          title: "Check each fact against the document",
+          description: "Only facts you confirm can be used later. Selecting a fact shows the exact source text and box.",
+          action: `${remainingCount} ${remainingCount === 1 ? "fact needs" : "facts need"} your confirmation. Correct anything that is wrong, then confirm it.`,
+          next: "When every fact is confirmed, step 2 opens and shows the calculation.",
+        }
+        : {
+          context: "Step 1 of 3 · Check documents",
+          title: "All document facts are confirmed",
+          description: "The calculation can now use the values you checked. You can still edit a fact, which will require confirmation again.",
+          action: "Continue to step 2, or select a fact if you need to review it again.",
+          next: "Step 2 shows how the confirmed amounts become a yearly amount and compares it with one public value.",
+        }
+    : step === "understand"
+      ? {
+        context: "Step 2 of 3 · See the calculation",
+        title: "See exactly how the yearly amount was calculated",
+        description: "This screen uses only confirmed facts and places the result beside a published scenario value. It does not decide eligibility or approval.",
+        action: "Check the household size, the multiplication shown for each source, and the effective date of the public value.",
+        next: "Step 3 shows missing documents and lets you download a file for human review.",
+      }
+      : step === "prepare"
+        ? {
+          context: "Step 3 of 3 · Prepare a review file",
+          title: "Make gaps clear before a human reviews the packet",
+          description: "This screen lists what is ready, what is missing, and what still needs confirmation. A download is not an application submission.",
+          action: "Review the checklist and note, then download the review ZIP when it is ready.",
+          next: "The ZIP is saved to this device only. Nothing is sent to a property or reviewer.",
+        }
+        : {
+          context: "Optional · Separate project directory",
+          title: "Browse projects without changing the document review",
+          description: "This directory is not step 4. It does not rank projects and has no vacancy, waitlist, current rent, or application data.",
+          action: "Use city, ZIP, or bedroom inventory to narrow the alphabetical list.",
+          next: "The filters only change this directory view. Your confirmed facts and review packet stay unchanged.",
+        };
 
   return (
-    <main id="main" className="workspace">
+    <main id={visible ? "main" : undefined} className="workspace" hidden={!visible}>
       <div className="demo-banner" role="status">
         <span><strong>Demo fallback</strong> Bundled synthetic data keeps the complete flow available without an API key. No real documents are accepted.</span>
         <a href="https://developers.openai.com/api/docs/guides/your-data" target="_blank" rel="noreferrer">API data controls ↗</a>
@@ -1266,21 +1733,40 @@ function Workspace({ onDelete, announcement, setAnnouncement }: {
       </div>
       <nav className="journey-nav" aria-label="Readiness journey">
         <button className="journey-tab" aria-label="Profile" aria-current={step === "profile" ? "step" : undefined} onClick={() => changeStep("profile")}>
-          <UserRound size={18} aria-hidden="true" /><span>Profile<small>{loaded ? `${confirmedCount}/${fields.length} confirmed` : "load fixture"}</small></span>
+          <UserRound size={18} aria-hidden="true" /><span>1. Check documents<small>{loaded ? `${confirmedCount}/${fields.length} facts confirmed` : "start here"}</small></span>
         </button>
-        <button className="journey-tab" aria-label="Understand" aria-current={step === "understand" ? "step" : undefined} onClick={() => changeStep("understand")} disabled={!allConfirmed}>
-          <BookOpen size={18} aria-hidden="true" /><span>Understand<small>{allConfirmed ? money(annual) : "awaits confirmation"}</small></span>
+        <button className="journey-tab" aria-label="Understand" aria-describedby={!allConfirmed ? "journey-lock-message" : undefined} aria-current={step === "understand" ? "step" : undefined} onClick={() => changeStep("understand")} disabled={!allConfirmed}>
+          <BookOpen size={18} aria-hidden="true" /><span>2. See the math<small>{allConfirmed ? (annual === null ? "needs more information" : money(annual)) : "locked until facts are confirmed"}</small></span>
         </button>
-        <button className="journey-tab" aria-label="Prepare" aria-current={step === "prepare" ? "step" : undefined} onClick={() => changeStep("prepare")} disabled={!allConfirmed}>
-          <FileCheck2 size={18} aria-hidden="true" /><span>Prepare<small>{packetExported ? "packet exported" : "review gaps"}</small></span>
+        <button className="journey-tab" aria-label="Prepare" aria-describedby={!allConfirmed ? "journey-lock-message" : undefined} aria-current={step === "prepare" ? "step" : undefined} onClick={() => changeStep("prepare")} disabled={!allConfirmed}>
+          <FileCheck2 size={18} aria-hidden="true" /><span>3. Build review file<small>{allConfirmed ? (packetExported ? "downloaded" : "check gaps and download") : "locked until facts are confirmed"}</small></span>
         </button>
-        <button className="journey-tab" aria-label="Discover" aria-current={step === "discover" ? "step" : undefined} onClick={() => changeStep("discover")}>
-          <Search size={18} aria-hidden="true" /><span>Discover<small>1,179 projects · unranked</small></span>
+        <button className="journey-tab optional-tab" aria-label="Discover" aria-current={step === "discover" ? "step" : undefined} onClick={() => changeStep("discover")}>
+          <Search size={18} aria-hidden="true" /><span>Find projects<small>optional · separate directory</small></span>
         </button>
       </nav>
 
+      <p id="journey-lock-message" className={`journey-status ${allConfirmed ? "ready" : "locked"}`}>
+        {allConfirmed
+          ? <><CheckCircle2 size={16} aria-hidden="true" /> All facts are confirmed. Steps 2 and 3 are open.</>
+          : <><LockKeyhole size={16} aria-hidden="true" /> {loaded ? `${remainingCount} ${remainingCount === 1 ? "fact remains" : "facts remain"}. Confirm every fact to open steps 2 and 3.` : "Load a document set, then confirm every fact to open steps 2 and 3."}</>}
+      </p>
+
+      <ScreenGuide
+        key={step}
+        id={`screen-guide-${step}`}
+        {...stepGuide}
+      />
+
+      {announcement ? (
+        <div className="transition-status" role="status" aria-live="polite" aria-atomic="true">
+          <CheckCircle2 size={17} aria-hidden="true" />
+          <span>{announcement}</span>
+        </div>
+      ) : null}
+
       <div className="main-grid">
-        <div className="content-panel" ref={contentRef} tabIndex={-1}>
+        <div className="content-panel">
           {step === "profile" ? (
             <ProfileStep
               fixture={fixture}
@@ -1296,8 +1782,14 @@ function Workspace({ onDelete, announcement, setAnnouncement }: {
               selectedId={selectedId}
               setSelectedId={setSelectedId}
               updateField={updateField}
-              confirmField={confirmField}
               confirmAll={confirmAll}
+              uploadDocumentKind={uploadDocumentKind}
+              setUploadDocumentKind={setUploadDocumentKind}
+              uploadPdf={uploadPdf}
+              uploadProgress={uploadProgress}
+              uploadedPages={uploadedPages}
+              isLocalUpload={isLocalUpload}
+              uploadBusy={uploadBusy}
               onNext={() => changeStep("understand")}
             />
           ) : null}
@@ -1314,10 +1806,11 @@ function Workspace({ onDelete, announcement, setAnnouncement }: {
             <PrepareStep
               fields={fields}
               householdSize={householdSize}
+              localTest={isLocalUpload}
               onBack={() => changeStep("understand")}
               onExported={() => {
                 setPacketExported(true);
-                setAnnouncement("Readiness packet exported. Original documents and evidence crops were excluded.");
+                setAnnouncement("Review ZIP download started. It was saved to this device only; nothing was submitted. Original documents and evidence crops were excluded.");
               }}
             />
           ) : null}
@@ -1327,7 +1820,7 @@ function Workspace({ onDelete, announcement, setAnnouncement }: {
           <h3 id="session-heading">This session</h3>
           <p>Browser memory only. Nothing is written to an applicant database.</p>
           <div className="side-progress">
-            <div className="side-progress-row"><span>Fixture</span><span>{loaded ? (adversarial ? "Adversarial" : "Standard") : "Not loaded"}</span></div>
+            <div className="side-progress-row"><span>Source</span><span>{loaded ? (isLocalUpload ? "Local PDF" : adversarial ? "Adversarial" : "Standard fixture") : "Not loaded"}</span></div>
             <div className="side-progress-row"><span>Confirmed fields</span><span>{confirmedCount} / {fields.length}</span></div>
             <div className="side-progress-row"><span>Visible gaps</span><span>{loaded ? "VOE + application" : "—"}</span></div>
             <div className="side-progress-row"><span>Packet</span><span>{packetExported ? "Exported" : "Not exported"}</span></div>
@@ -1348,8 +1841,7 @@ function Workspace({ onDelete, announcement, setAnnouncement }: {
           <button className="danger-button" onClick={onDelete} style={{ width: "100%", marginTop: "1rem" }}>
             <Trash2 size={16} aria-hidden="true" /> Delete session
           </button>
-          <p style={{ marginTop: ".65rem", fontSize: ".68rem" }}>Clears React state, temporary URL references, and value-free audit metadata.</p>
-          <div role="status" aria-live="polite" className="sr-only">{announcement}</div>
+          <p style={{ marginTop: ".65rem", fontSize: ".68rem" }}>Clears this work and returns to the safety screen. Loaded documents, confirmed facts, and the audit list cannot be restored.</p>
         </aside>
       </div>
     </main>
@@ -1360,23 +1852,67 @@ export function RealDoorApp() {
   const [screen, setScreen] = useState<Screen>("landing");
   const [accepted, setAccepted] = useState(false);
   const [announcement, setAnnouncement] = useState("");
+  const [workspaceActive, setWorkspaceActive] = useState(false);
+  const [workspaceStep, setWorkspaceStep] = useState<JourneyStep>("profile");
+  const [sessionDeleted, setSessionDeleted] = useState(false);
+
+  useEffect(() => {
+    const targetId = screen === "landing"
+      ? "hero-title"
+      : screen === "consent"
+        ? "screen-guide-consent"
+        : `screen-guide-${workspaceStep}`;
+    focusTransitionTarget(targetId);
+  }, [screen, workspaceStep]);
+
+  function moveToScreen(next: Screen, message = "") {
+    setAnnouncement(message);
+    setScreen(next);
+  }
+
+  function openWorkspace() {
+    const returning = workspaceActive;
+    setSessionDeleted(false);
+    setWorkspaceActive(true);
+    moveToScreen(
+      "workspace",
+      returning
+        ? "Demo resumed at the same step. Your loaded fixture, confirmed facts, and packet status were preserved."
+        : "Step 1 opened. Load an invented document set, then check and confirm each fact.",
+    );
+  }
 
   function deleteSession() {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
     setAccepted(false);
-    setAnnouncement("Session deleted. Document state, temporary URLs, and audit metadata were cleared.");
-    setScreen("consent");
+    setWorkspaceActive(false);
+    setWorkspaceStep("profile");
+    setSessionDeleted(true);
+    moveToScreen("consent", "Session deleted. Loaded documents, confirmed facts, temporary URLs, and audit activity were cleared.");
   }
 
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main">Skip to main content</a>
       <SiteHeader
-        onHome={() => setScreen("landing")}
-        onPrivacy={() => setScreen("consent")}
+        onHome={() => moveToScreen(
+          "landing",
+          screen === "workspace" ? "Demo paused. Your current step and work are preserved until you resume or delete the session." : "",
+        )}
+        onPrivacy={() => moveToScreen(
+          "consent",
+          screen === "workspace" ? "Demo paused while you review the limits. Return to the workspace to continue at the same step." : "",
+        )}
       />
       {screen === "landing" ? (
         <Landing
-          onStart={() => setScreen("consent")}
+          hasActiveSession={workspaceActive}
+          onStart={() => {
+            setSessionDeleted(false);
+            moveToScreen("consent");
+          }}
+          onResume={openWorkspace}
           onLearn={() => document.getElementById("safeguards")?.scrollIntoView({ behavior: "smooth" })}
         />
       ) : null}
@@ -1384,15 +1920,29 @@ export function RealDoorApp() {
         <>
           <Consent
             accepted={accepted}
+            resume={workspaceActive}
             setAccepted={setAccepted}
-            onBack={() => setScreen("landing")}
-            onContinue={() => setScreen("workspace")}
+            onBack={() => moveToScreen(
+              "landing",
+              workspaceActive ? "Demo remains paused. Resume returns to the same step with your work intact." : "",
+            )}
+            onContinue={openWorkspace}
           />
-          {announcement ? <div role="status" aria-live="polite" className="session-announcement">{announcement}</div> : null}
         </>
       ) : null}
-      {screen === "workspace" ? (
-        <Workspace onDelete={deleteSession} announcement={announcement} setAnnouncement={setAnnouncement} />
+      {workspaceActive ? (
+        <Workspace
+          visible={screen === "workspace"}
+          onDelete={deleteSession}
+          onStepChange={setWorkspaceStep}
+          announcement={announcement}
+          setAnnouncement={setAnnouncement}
+        />
+      ) : null}
+      {screen !== "workspace" && (sessionDeleted || announcement) ? (
+        <div role="status" aria-live="polite" className="session-announcement">
+          {sessionDeleted ? "Session deleted. Loaded documents, confirmed facts, temporary URLs, and audit activity were cleared." : announcement}
+        </div>
       ) : null}
     </div>
   );

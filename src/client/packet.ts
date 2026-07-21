@@ -23,9 +23,10 @@ export interface PacketCitation {
 }
 
 export interface PacketInput {
+  localTest?: boolean;
   applicantName: string;
   householdSize: number;
-  annualAmount: number;
+  annualAmount: number | null;
   thresholdAmount: number;
   fields: PacketField[];
   checklist: PacketChecklistItem[];
@@ -39,7 +40,8 @@ export interface PacketInput {
   }>;
 }
 
-function money(value: number) {
+function money(value: number | null) {
+  if (value === null) return "Not calculated";
   return new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: "USD",
@@ -76,7 +78,7 @@ export async function buildReadinessPacket(input: PacketInput): Promise<Uint8Arr
   const addPage = () => {
     page = pdf.addPage(pageSize);
     y = 744;
-    page.drawText("RealDoor LA · Synthetic readiness packet", {
+    page.drawText(`RealDoor LA · ${input.localTest ? "Local synthetic test" : "Synthetic readiness packet"}`, {
       x: margin,
       y,
       size: 8,
@@ -116,7 +118,7 @@ export async function buildReadinessPacket(input: PacketInput): Promise<Uint8Arr
   y -= 38;
   text("Document readiness packet", { size: 27, strong: true });
   y -= 4;
-  text("SYNTHETIC RESEARCH DEMO — NOT AN APPLICATION OR HOUSING DECISION", {
+  text("SYNTHETIC TEST — NOT AN APPLICATION OR HOUSING DECISION", {
     size: 8,
     strong: true,
     color: [0.65, 0.23, 0.2],
@@ -160,6 +162,7 @@ export async function buildReadinessPacket(input: PacketInput): Promise<Uint8Arr
   const confirmedProfile = {
     scenarioId: "juniper-court-2026-40-60",
     synthetic: true,
+    localTest: Boolean(input.localTest),
     applicantName: input.applicantName,
     householdSize: input.householdSize,
     confirmedAnnualizedAmount: input.annualAmount,

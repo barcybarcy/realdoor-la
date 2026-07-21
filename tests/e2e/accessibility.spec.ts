@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 import {
+  confirmDemoFields,
   enterSyntheticDemo,
   expectVisibleFocus,
   labels,
@@ -28,6 +29,145 @@ async function expectNoBlockingAxeViolations(page: Page): Promise<void> {
 }
 
 test.describe("RealDoor LA accessibility gates", () => {
+  test("screen guides explain each transition and preserve a paused workspace", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page
+      .getByRole("button", { name: /Start synthetic demo/i })
+      .click();
+
+    const consentGuide = page.getByTestId("screen-guide-consent");
+    await expect(consentGuide).toBeVisible();
+    await expect(consentGuide).toBeFocused();
+    await expect(consentGuide).toContainText(/Safety check/i);
+    await expect(consentGuide).toContainText(/Do this now/i);
+    await expect(consentGuide).toContainText(/What happens next/i);
+    await expect(consentGuide).toContainText(/check the synthetic-only box/i);
+    await expect(consentGuide).toContainText(/Continue opens step 1/i);
+
+    await page.getByRole("checkbox", { name: labels.consent }).check();
+    await page.getByRole("button", { name: labels.start }).click();
+
+    const journey = page.getByRole("navigation", {
+      name: /^Readiness journey$/i,
+    });
+    const activeJourneyTabs = journey.locator('[aria-current="step"]');
+    const profile = navigationTarget(page, /^Profile$/i);
+    const understand = navigationTarget(page, /^Understand$/i);
+    const prepare = navigationTarget(page, /^Prepare$/i);
+    const discover = navigationTarget(page, /^Discover$/i);
+    const profileGuide = page.getByTestId("screen-guide-profile");
+
+    await expect(profileGuide).toBeVisible();
+    await expect(profileGuide).toBeFocused();
+    await expect(profileGuide).toContainText(/Step 1 of 3.*Check documents/i);
+    await expect(profileGuide).toContainText(/Start with an invented document set/i);
+    await expect(profileGuide).toContainText(/Nothing enters the calculation yet/i);
+    await expect(profileGuide).toContainText(/Choose a demo fixture and load it/i);
+    await expect(profileGuide).toContainText(/facts appear beside their source/i);
+    await expect(activeJourneyTabs).toHaveCount(1);
+    await expect(profile).toHaveAttribute("aria-current", "step");
+
+    const lockMessage = page.locator("#journey-lock-message");
+    await expect(lockMessage).toBeVisible();
+    await expect(lockMessage).toContainText(
+      /Load a document set, then confirm every fact to open steps 2 and 3/i,
+    );
+    for (const lockedStep of [understand, prepare]) {
+      await expect(lockedStep).toBeDisabled();
+      await expect(lockedStep).toHaveAttribute(
+        "aria-describedby",
+        "journey-lock-message",
+      );
+    }
+
+    await loadDemoFixture(page);
+    await expect(lockMessage).toContainText(
+      /Confirm every fact to open steps 2 and 3/i,
+    );
+    await confirmDemoFields(page);
+
+    await understand.click();
+    const understandGuide = page.getByTestId("screen-guide-understand");
+    await expect(understandGuide).toBeFocused();
+    await expect(understandGuide).toContainText(
+      /Step 2 of 3.*See the calculation/i,
+    );
+    await expect(understandGuide).toContainText(
+      /uses only confirmed facts.*does not decide eligibility or approval/i,
+    );
+    await expect(understandGuide).toContainText(
+      /household size.*multiplication.*effective date/i,
+    );
+    await expect(understandGuide).toContainText(
+      /Step 3 shows missing documents.*download a file for human review/i,
+    );
+    await expect(activeJourneyTabs).toHaveCount(1);
+    await expect(understand).toHaveAttribute("aria-current", "step");
+
+    await prepare.click();
+    const prepareGuide = page.getByTestId("screen-guide-prepare");
+    await expect(prepareGuide).toBeFocused();
+    await expect(prepareGuide).toContainText(
+      /Step 3 of 3.*Prepare a review file/i,
+    );
+    await expect(prepareGuide).toContainText(
+      /what is ready.*what is missing.*not an application submission/i,
+    );
+    await expect(prepareGuide).toContainText(
+      /Review the checklist and note.*download the review ZIP/i,
+    );
+    await expect(prepareGuide).toContainText(
+      /saved to this device only.*Nothing is sent/i,
+    );
+    await expect(activeJourneyTabs).toHaveCount(1);
+    await expect(prepare).toHaveAttribute("aria-current", "step");
+
+    await discover.click();
+    const discoverGuide = page.getByTestId("screen-guide-discover");
+    await expect(discoverGuide).toBeFocused();
+    await expect(discoverGuide).toContainText(
+      /Optional.*Separate project directory/i,
+    );
+    await expect(discoverGuide).toContainText(
+      /not step 4.*does not rank projects/i,
+    );
+    await expect(discoverGuide).toContainText(
+      /city, ZIP, or bedroom inventory/i,
+    );
+    await expect(discoverGuide).toContainText(
+      /confirmed facts and review packet stay unchanged/i,
+    );
+    await expect(activeJourneyTabs).toHaveCount(1);
+    await expect(discover).toHaveAttribute("aria-current", "step");
+
+    await page.getByRole("button", { name: /^Privacy & limits$/i }).click();
+    await expect(consentGuide).toBeFocused();
+    await expect(consentGuide).toContainText(/Demo paused.*Safety and limits/i);
+    await expect(consentGuide).toContainText(
+      /Return to workspace opens the same step/i,
+    );
+    await expect(
+      page
+        .getByRole("status")
+        .filter({ hasText: /Demo paused.*same step/i }),
+    ).toBeVisible();
+
+    await page
+      .getByRole("button", { name: /^Return to workspace$/i })
+      .click();
+    await expect(discoverGuide).toBeVisible();
+    await expect(discoverGuide).toBeFocused();
+    await expect(activeJourneyTabs).toHaveCount(1);
+    await expect(discover).toHaveAttribute("aria-current", "step");
+    await expect(
+      page
+        .getByRole("status")
+        .filter({ hasText: /resumed at the same step.*preserved/i }),
+    ).toBeVisible();
+  });
+
   test("Profile, Understand, and Prepare have no serious or critical axe violations", async ({
     page,
   }) => {

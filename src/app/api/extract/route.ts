@@ -70,16 +70,58 @@ export async function POST(request: Request) {
 
   const metadata = object(payload.documentMetadata ?? payload.metadata) ?? {};
   const rawDocumentId = metadata.documentId ?? payload.documentId;
+  const hasValidDocumentId =
+    typeof rawDocumentId === "string" && /^[A-Za-z0-9._-]{1,100}$/.test(rawDocumentId);
   const documentId =
-    typeof rawDocumentId === "string" && /^[A-Za-z0-9._-]{1,100}$/.test(rawDocumentId)
+    hasValidDocumentId
       ? rawDocumentId
       : "unreadable-document";
   const expectedDocumentKind = documentKind(
     metadata.documentKind ?? metadata.documentKindHint ?? payload.documentKind,
   );
   const fixtureId = metadata.fixtureId ?? payload.fixtureId;
+  const source = metadata.source ?? payload.source;
+  const pageNumber = metadata.pageNumber ?? payload.pageNumber;
   const explicitlySynthetic = metadata.synthetic === true || payload.synthetic === true;
-  if (!explicitlySynthetic || typeof fixtureId !== "string") {
+  const isLocalUpload = source === "local-upload";
+  const localUploadAllowed =
+    process.env.NODE_ENV !== "production" &&
+    process.env.ALLOW_LOCAL_PDF_UPLOAD === "true";
+  if (!explicitlySynthetic) {
+    return response(
+      safeAbstention(
+        documentId,
+        "This deployment accepts only bundled synthetic fixtures; real personal documents are blocked.",
+        expectedDocumentKind,
+      ),
+      403,
+    );
+  }
+  if (isLocalUpload) {
+    if (!localUploadAllowed) {
+      return response(
+        safeAbstention(
+          documentId,
+          "Local PDF upload is disabled. It is never available in production.",
+          expectedDocumentKind,
+        ),
+        403,
+      );
+    }
+    if (
+      !hasValidDocumentId ||
+      !expectedDocumentKind ||
+      typeof pageNumber !== "number" ||
+      !Number.isInteger(pageNumber) ||
+      pageNumber < 1 ||
+      pageNumber > 10
+    ) {
+      return response(
+        safeAbstention(documentId, "Local upload metadata is invalid.", expectedDocumentKind),
+        400,
+      );
+    }
+  } else if (typeof fixtureId !== "string") {
     return response(
       safeAbstention(
         documentId,
@@ -103,6 +145,19 @@ export async function POST(request: Request) {
       400,
     );
   }
+  if (
+    isLocalUpload &&
+    tokenValidation.tokens.some((token) => token.page !== pageNumber)
+  ) {
+    return response(
+      safeAbstention(
+        documentId,
+        "Every evidence token must match the uploaded page number.",
+        expectedDocumentKind,
+      ),
+      400,
+    );
+  }
   const imageDataUrl = payload.pageImage ?? payload.imageDataUrl;
   let validatedImage;
   try {
@@ -116,27 +171,39 @@ export async function POST(request: Request) {
     );
   }
 
-  const isBundledFixture = await verifyBundledSyntheticInput({
-    fixtureId,
-    mimeType: validatedImage.mimeType,
-    imageBytes: validatedImage.bytes,
-    tokens: tokenValidation.tokens,
-  });
-  if (!isBundledFixture) {
-    return response(
-      safeAbstention(
-        documentId,
-        "The image or token catalog does not match the named bundled synthetic fixture; processing was blocked.",
-        expectedDocumentKind,
-      ),
-      403,
-    );
+  if (!isLocalUpload) {
+    const isBundledFixture = await verifyBundledSyntheticInput({
+      fixtureId: fixtureId as string,
+      mimeType: validatedImage.mimeType,
+      imageBytes: validatedImage.bytes,
+      tokens: tokenValidation.tokens,
+    });
+    if (!isBundledFixture) {
+      return response(
+        safeAbstention(
+          documentId,
+          "The image or token catalog does not match the named bundled synthetic fixture; processing was blocked.",
+          expectedDocumentKind,
+        ),
+        403,
+      );
+    }
   }
 
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
+    if (isLocalUpload) {
+      return response(
+        safeAbstention(
+          documentId,
+          "OPENAI_API_KEY is required for local PDF upload; fixture fallback is unavailable for uploaded files.",
+          expectedDocumentKind,
+        ),
+        503,
+      );
+    }
     const fixture = await loadSyntheticFixtureExtraction({
-      fixtureId,
+      fixtureId: fixtureId as string,
       documentId,
       expectedDocumentKind,
       tokens: tokenValidation.tokens,

@@ -50,6 +50,26 @@ Open [http://localhost:3000](http://localhost:3000). `OPENAI_API_KEY` is
 optional. Without it, the UI and API display an explicit **Demo fallback**
 banner and use only the bundled synthetic gold fixtures.
 
+### Test a local synthetic PDF
+
+The development UI can process a newly created synthetic PDF without adding it
+to the fixture catalog. Put a valid server key and the local-only flag in
+`.env.local`, then restart the development server:
+
+```dotenv
+OPENAI_API_KEY=your-server-side-key
+OPENAI_MODEL=gpt-5.6-sol
+ALLOW_LOCAL_PDF_UPLOAD=true
+```
+
+Choose **Upload test PDF** in the Profile step, select a document kind, and use
+a PDF no larger than 10 MB or 10 pages. Text PDFs use PDF.js coordinates and
+scanned pages use local Tesseract OCR. Page images and token catalogs are sent
+transiently to `/api/extract`; the original PDF is not uploaded or persisted.
+The feature is compiled out of the production UI, and the server rejects
+arbitrary uploads whenever `NODE_ENV=production`, even if the flag is set.
+Use synthetic documents only; real applicant data remains out of scope.
+
 To run the production build:
 
 ```bash
