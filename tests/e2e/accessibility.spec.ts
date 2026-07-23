@@ -33,8 +33,9 @@ test.describe("RealDoor LA accessibility gates", () => {
     page,
   }) => {
     await page.goto("/");
+    await expect(page.locator("body")).not.toContainText(/\bdemo\b/i);
     await page
-      .getByRole("button", { name: /Start synthetic demo/i })
+      .getByRole("button", { name: /Start synthetic review/i })
       .click();
 
     const consentGuide = page.getByTestId("screen-guide-consent");
@@ -45,6 +46,7 @@ test.describe("RealDoor LA accessibility gates", () => {
     await expect(consentGuide).toContainText(/What happens next/i);
     await expect(consentGuide).toContainText(/check the synthetic-only box/i);
     await expect(consentGuide).toContainText(/Continue opens step 1/i);
+    await expect(page.locator("body")).not.toContainText(/\bdemo\b/i);
 
     await page.getByRole("checkbox", { name: labels.consent }).check();
     await page.getByRole("button", { name: labels.start }).click();
@@ -64,7 +66,7 @@ test.describe("RealDoor LA accessibility gates", () => {
     await expect(profileGuide).toContainText(/Step 1 of 3.*Check documents/i);
     await expect(profileGuide).toContainText(/Start with an invented document set/i);
     await expect(profileGuide).toContainText(/Nothing enters the calculation yet/i);
-    await expect(profileGuide).toContainText(/Choose a demo fixture and load it/i);
+    await expect(profileGuide).toContainText(/Choose a synthetic fixture and load it/i);
     await expect(profileGuide).toContainText(/facts appear beside their source/i);
     await expect(activeJourneyTabs).toHaveCount(1);
     await expect(profile).toHaveAttribute("aria-current", "step");
@@ -83,6 +85,7 @@ test.describe("RealDoor LA accessibility gates", () => {
     }
 
     await loadDemoFixture(page);
+    await expect(page.locator("body")).not.toContainText(/\bdemo\b/i);
     await expect(lockMessage).toContainText(
       /Confirm every fact to open steps 2 and 3/i,
     );
@@ -144,14 +147,14 @@ test.describe("RealDoor LA accessibility gates", () => {
 
     await page.getByRole("button", { name: /^Privacy & limits$/i }).click();
     await expect(consentGuide).toBeFocused();
-    await expect(consentGuide).toContainText(/Demo paused.*Safety and limits/i);
+    await expect(consentGuide).toContainText(/Review paused.*Safety and limits/i);
     await expect(consentGuide).toContainText(
       /Return to workspace opens the same step/i,
     );
     await expect(
       page
         .getByRole("status")
-        .filter({ hasText: /Demo paused.*same step/i }),
+        .filter({ hasText: /Review paused.*same step/i }),
     ).toBeVisible();
 
     await page
@@ -194,7 +197,7 @@ test.describe("RealDoor LA accessibility gates", () => {
     page,
   }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: /Start synthetic demo/i }).click();
+    await page.getByRole("button", { name: /Start synthetic review/i }).click();
     await page.getByRole("button", { name: labels.start }).click();
 
     const summary = page.getByRole("alert", { name: /Please fix/i });
@@ -211,7 +214,7 @@ test.describe("RealDoor LA accessibility gates", () => {
   }) => {
     await page.goto("/");
 
-    const begin = page.getByRole("button", { name: /Start synthetic demo/i });
+    const begin = page.getByRole("button", { name: /Start synthetic review/i });
     await tabTo(page, begin);
     await expectVisibleFocus(begin);
     await page.keyboard.press("Enter");
@@ -235,7 +238,7 @@ test.describe("RealDoor LA accessibility gates", () => {
     await expectVisibleFocus(load);
     await page.keyboard.press("Enter");
     await expect(
-      page.getByRole("status").filter({ hasText: /Demo fallback/i }),
+      page.getByRole("status").filter({ hasText: /Fixture fallback/i }),
     ).toBeVisible();
 
     const confirmAll = page.getByRole("button", { name: labels.confirmAll });

@@ -15,7 +15,7 @@ import {
   loadDemoFixture,
 } from "./helpers";
 
-test.describe("RealDoor LA core acceptance demos", () => {
+test.describe("RealDoor LA core acceptance journeys", () => {
   test("local uploader validates PDFs and never substitutes fixture fallback", async ({ page }) => {
     await enterSyntheticDemo(page);
     await expect(page.getByRole("heading", { name: "Upload test PDF" })).toBeVisible();
@@ -67,11 +67,11 @@ test.describe("RealDoor LA core acceptance demos", () => {
       mimeType: "application/pdf",
       buffer: Buffer.from(await tenPagePdf.save()),
     });
-    await expect(page.getByText("OPENAI_API_KEY is required for local PDF upload; demo fallback is unavailable for uploaded files.", { exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText("OPENAI_API_KEY is required for local PDF upload; fixture fallback is unavailable for uploaded files.", { exact: true })).toBeVisible({ timeout: 30_000 });
 
     await page.locator("#local-pdf-upload").setInputFiles("public/fixtures/pay-stub-01.pdf");
-    await expect(page.getByText("OPENAI_API_KEY is required for local PDF upload; demo fallback is unavailable for uploaded files.", { exact: true })).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText(/Demo fallback loaded the synthetic fixture/i)).toHaveCount(0);
+    await expect(page.getByText("OPENAI_API_KEY is required for local PDF upload; fixture fallback is unavailable for uploaded files.", { exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/Fixture fallback loaded the synthetic fixture/i)).toHaveCount(0);
   });
 
   test("1 — evidence box has an equivalent, usable text evidence list", async ({

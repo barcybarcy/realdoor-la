@@ -2,9 +2,9 @@ import { expect, type Locator, type Page } from "@playwright/test";
 
 export const labels = {
   consent: /I understand this is synthetic-only/i,
-  start: /^Start demo$/i,
-  loadFixture: /^Load demo fixture$/i,
-  confirmAll: /^Confirm all extracted fields$/i,
+  start: /^Start synthetic review$/i,
+  loadFixture: /^Load synthetic fixture$/i,
+  confirmAll: /^Confirm all fields$/i,
   deleteSession: /^Delete session$/i,
 } as const;
 
@@ -13,7 +13,7 @@ export async function enterSyntheticDemo(page: Page): Promise<void> {
   await expect(
     page.getByRole("heading", { name: /Your documents/i }),
   ).toBeVisible();
-  await page.getByRole("button", { name: /Start synthetic demo/i }).click();
+  await page.getByRole("button", { name: /Start synthetic review/i }).click();
   await page.getByRole("checkbox", { name: labels.consent }).check();
   await page.getByRole("button", { name: labels.start }).click();
   await expect(
@@ -27,14 +27,14 @@ export async function loadDemoFixture(
 ): Promise<void> {
   if (fixtureId) {
     const fixturePicker = page.getByRole("combobox", {
-      name: /^Demo fixture$/i,
+      name: /^Synthetic fixture$/i,
     });
     await fixturePicker.selectOption(fixtureId);
   }
 
   await page.getByRole("button", { name: labels.loadFixture }).click();
   await expect(
-    page.getByRole("status").filter({ hasText: /Demo fallback/i }).first(),
+    page.getByRole("status").filter({ hasText: /Fixture fallback/i }).first(),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: /Current gross/i }).first(),

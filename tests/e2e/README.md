@@ -9,12 +9,12 @@ npm run test:e2e
 The suite intentionally encodes the public accessibility contract instead of
 CSS selectors. Required accessible names include:
 
-- `I understand this is synthetic-only`, `Start demo`, and
-  `Load demo fixture`;
+- `I understand this is synthetic-only`, `Start synthetic review`, and
+  `Load synthetic fixture`;
 - Profile, Understand, and Prepare navigation/headings;
-- `Demo fixture` options with values `pay-stub-01` and
+- `Synthetic fixture` options with values `pay-stub-01` and
   `prompt-injection-01`;
-- `Confirm all extracted fields`, `Current gross`, `Confirm correction`,
+- `Confirm all fields`, `Current gross`, `Confirm correction`,
   `Answer from sources`, `Export packet`, and `Delete session`; and
 - labeled Evidence text and Audit activity regions plus status/alert live
   feedback.

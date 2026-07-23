@@ -1566,8 +1566,8 @@ function Workspace({ visible, onDelete, onStepChange, announcement, setAnnouncem
       setExtractionWarnings(extractions.flatMap(({ result }) => result.warnings));
       setLoaded(true);
       setAnnouncement(isAdversarial
-        ? "Demo fallback loaded the prompt-injection fixture. Unsupported instructions were ignored."
-        : "Demo fallback loaded the synthetic fixture. Review and confirm each extracted field.");
+        ? "Fixture fallback loaded the prompt-injection fixture. Unsupported instructions were ignored."
+        : "Fixture fallback loaded the synthetic fixture. Review and confirm each extracted field.");
     } catch {
       setExtractionMode("safe abstention");
       setExtractionWarnings(["The synthetic extraction request failed safely; no prior API result was reused."]);
@@ -1671,7 +1671,7 @@ function Workspace({ visible, onDelete, onStepChange, announcement, setAnnouncem
         context: "Step 1 of 3 · Check documents",
         title: "Start with an invented document set",
         description: "This screen turns document text into facts that you can check. Nothing enters the calculation yet.",
-        action: "Choose a demo fixture and load it. The local uploader is for newly created synthetic PDFs only.",
+        action: "Choose a synthetic fixture and load it. The local uploader is for newly created synthetic PDFs only.",
         next: "The extracted facts appear beside their source so you can correct and confirm them.",
       }
       : !allConfirmed
@@ -1716,7 +1716,7 @@ function Workspace({ visible, onDelete, onStepChange, announcement, setAnnouncem
   return (
     <main id={visible ? "main" : undefined} className="workspace" hidden={!visible}>
       <div className="demo-banner" role="status">
-        <span><strong>Demo fallback</strong> Bundled synthetic data keeps the complete flow available without an API key. No real documents are accepted.</span>
+        <span><strong>Fixture fallback</strong> Bundled synthetic data keeps the complete flow available without an API key. No real documents are accepted.</span>
         <a href="https://developers.openai.com/api/docs/guides/your-data" target="_blank" rel="noreferrer">API data controls ↗</a>
       </div>
       <div className="workspace-top">
@@ -1877,7 +1877,7 @@ export function RealDoorApp() {
     moveToScreen(
       "workspace",
       returning
-        ? "Demo resumed at the same step. Your loaded fixture, confirmed facts, and packet status were preserved."
+        ? "Review resumed at the same step. Your loaded fixture, confirmed facts, and packet status were preserved."
         : "Step 1 opened. Load an invented document set, then check and confirm each fact.",
     );
   }
@@ -1898,11 +1898,11 @@ export function RealDoorApp() {
       <SiteHeader
         onHome={() => moveToScreen(
           "landing",
-          screen === "workspace" ? "Demo paused. Your current step and work are preserved until you resume or delete the session." : "",
+          screen === "workspace" ? "Review paused. Your current step and work are preserved until you resume or delete the session." : "",
         )}
         onPrivacy={() => moveToScreen(
           "consent",
-          screen === "workspace" ? "Demo paused while you review the limits. Return to the workspace to continue at the same step." : "",
+          screen === "workspace" ? "Review paused while you review the limits. Return to the workspace to continue at the same step." : "",
         )}
       />
       {screen === "landing" ? (
@@ -1924,7 +1924,7 @@ export function RealDoorApp() {
             setAccepted={setAccepted}
             onBack={() => moveToScreen(
               "landing",
-              workspaceActive ? "Demo remains paused. Resume returns to the same step with your work intact." : "",
+              workspaceActive ? "Review remains paused. Resume returns to the same step with your work intact." : "",
             )}
             onContinue={openWorkspace}
           />
